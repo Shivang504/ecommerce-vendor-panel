@@ -797,24 +797,38 @@ function findMatchingPickupLocation(
   const pincode = cleanPincode(pickupAddress.pincode);
   const address = pickupAddress.address.trim().toLowerCase();
 
-  return locations.find((loc) => {
+  // Never reuse a Shiprocket location with a different pin — name-only match caused
+  // Ready for Pickup to ship from the wrong source (e.g. 500049 instead of primary).
+  const samePin = (locPincode: string) => !pincode || !locPincode || locPincode === pincode;
+
+  const byPinAndName = locations.find((loc) => {
     const locName = loc.pickup_location?.trim().toLowerCase() || '';
+    const locPincode = cleanPincode(loc.pin_code);
+    return !!locName && locName === pickupName && samePin(locPincode) && (!pincode || locPincode === pincode);
+  });
+  if (byPinAndName) return byPinAndName;
+
+  const byPinAndFuzzyName = locations.find((loc) => {
+    const locName = loc.pickup_location?.trim().toLowerCase() || '';
+    const locPincode = cleanPincode(loc.pin_code);
+    return (
+      !!locPincode &&
+      locPincode === pincode &&
+      !!locName &&
+      !!pickupName &&
+      (locName.includes(pickupName) || pickupName.includes(locName))
+    );
+  });
+  if (byPinAndFuzzyName) return byPinAndFuzzyName;
+
+  const byPinAndAddress = locations.find((loc) => {
     const locAddress = loc.address?.trim().toLowerCase() || '';
     const locPincode = cleanPincode(loc.pin_code);
+    return !!locPincode && locPincode === pincode && !!locAddress && !!address && locAddress === address;
+  });
+  if (byPinAndAddress) return byPinAndAddress;
 
-    if (locName && locName === pickupName) return true;
-    if (
-      locPincode &&
-      locPincode === pincode &&
-      locName &&
-      pickupName &&
-      (locName.includes(pickupName) || pickupName.includes(locName))
-    ) {
-      return true;
-    }
-    if (locPincode && locPincode === pincode && locAddress && address && locAddress === address) return true;
-    return false;
-  }) || null;
+  return null;
 }
 
 function findPickupLocationByName(
@@ -1096,9 +1110,16 @@ async function resolveInactivePickupLocation(
   pickupLocation: string
 ): Promise<ShiprocketPickupLocation | null> {
   const refreshedLocations = await getShiprocketPickupLocations().catch(() => [] as ShiprocketPickupLocation[]);
+  const requestedPin = cleanPincode(pickupAddress.pincode);
   const matched =
     findMatchingPickupLocation(refreshedLocations, pickupAddress) ||
-    findPickupLocationByName(refreshedLocations, pickupLocation);
+    (() => {
+      const byName = findPickupLocationByName(refreshedLocations, pickupLocation);
+      if (!byName) return null;
+      const locPin = cleanPincode(byName.pin_code);
+      if (requestedPin && locPin && locPin !== requestedPin) return null;
+      return byName;
+    })();
 
   if (matched) {
     return tryActivateInactivePickupLocation(matched);
@@ -1199,28 +1220,41 @@ async function ensureShiprocketPickupLocation(
   const existingLocations = await getShiprocketPickupLocations().catch(() => [] as ShiprocketPickupLocation[]);
   const existing = findMatchingPickupLocation(existingLocations, pickupAddress);
   if (existing) {
-    const activated = isPickupLocationActive(existing)
-      ? existing
-      : await tryActivateInactivePickupLocation(existing);
+    const existingPin = cleanPincode(existing.pin_code);
+    if (existingPin && existingPin !== pincode) {
+      srLog(
+        'pickup_location.vendor_pin_mismatch_ignored',
+        {
+          matchedLocation: existing.pickup_location,
+          matchedPin: existingPin,
+          requestedPin: pincode,
+        },
+        'warn'
+      );
+    } else {
+      const activated = isPickupLocationActive(existing)
+        ? existing
+        : await tryActivateInactivePickupLocation(existing);
 
-    srLog('pickup_location.vendor_existing', {
-      id: activated.id,
-      pickupLocation: activated.pickup_location,
-      pincode: activated.pin_code,
-      status: activated.status,
-      phone_verified: activated.phone_verified,
-      wasInactive: !isPickupLocationActive(existing),
-    });
+      srLog('pickup_location.vendor_existing', {
+        id: activated.id,
+        pickupLocation: activated.pickup_location,
+        pincode: activated.pin_code,
+        status: activated.status,
+        phone_verified: activated.phone_verified,
+        wasInactive: !isPickupLocationActive(existing),
+      });
 
-    if (isPickupLocationActive(activated)) {
-      return activated;
+      if (isPickupLocationActive(activated)) {
+        return activated;
+      }
+
+      if (options?.returnPending) {
+        return activated;
+      }
+
+      return null;
     }
-
-    if (options?.returnPending) {
-      return activated;
-    }
-
-    return null;
   }
 
   try {
@@ -1467,12 +1501,15 @@ export async function createShiprocketOrder(
     if (!vendorPickupLocation && orderData.pickupAddress) {
       const existingLocations = await getShiprocketPickupLocations().catch(() => [] as ShiprocketPickupLocation[]);
       const matchedVendor = findMatchingPickupLocation(existingLocations, orderData.pickupAddress);
-      if (matchedVendor) {
+      const matchedPin = matchedVendor ? cleanPincode(matchedVendor.pin_code) : '';
+      const requestedPin = cleanPincode(orderData.pickupAddress.pincode);
+      if (matchedVendor && (!matchedPin || !requestedPin || matchedPin === requestedPin)) {
         vendorPickupLocation = isPickupLocationActive(matchedVendor)
           ? matchedVendor
           : await tryActivateInactivePickupLocation(matchedVendor);
         srLog('pickup_location.vendor_existing_after_sync_fail', {
           pickupLocation: vendorPickupLocation.pickup_location,
+          pincode: vendorPickupLocation.pin_code,
           status: vendorPickupLocation.status,
         });
       }

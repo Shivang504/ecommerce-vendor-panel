@@ -84,10 +84,11 @@ export function resolvePickupAddressForVendor(
   vendor: Record<string, any>,
   preferredAddressId?: string | null
 ): VendorPickupAddress | null {
-  return (
-    getPickupAddressById(vendor, preferredAddressId) ||
-    getDefaultPickupAddress(vendor)
-  );
+  // Shiprocket source pin must come from Primary pickup first.
+  // Product-level pickup id is only a fallback when no primary exists.
+  const primary = getDefaultPickupAddress(vendor);
+  if (primary) return primary;
+  return getPickupAddressById(vendor, preferredAddressId);
 }
 
 export function toShiprocketPickupInput(
