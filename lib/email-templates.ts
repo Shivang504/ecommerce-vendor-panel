@@ -1,5 +1,13 @@
 // Additional email templates for order and payment status updates
 
+function getCustomerStorefrontUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_STOREFRONT_URL ||
+    'https://www.tryvvo.com'
+  ).replace(/\/$/, '');
+}
+
 export function generateOrderStatusUpdateEmailHTML(orderData: {
   customerName: string;
   orderNumber: string;
@@ -10,7 +18,7 @@ export function generateOrderStatusUpdateEmailHTML(orderData: {
     trackingNumber?: string;
   };
 }): string {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://e-commrce-xi.vercel.app';
+  const baseUrl = getCustomerStorefrontUrl();
   const orderUrl = `${baseUrl}/orders/${orderData.orderId}`;
   const invoiceUrl = `${baseUrl}/api/invoice/${orderData.orderId}`;
   
@@ -97,7 +105,7 @@ export function generatePaymentStatusUpdateEmailHTML(orderData: {
   orderId: string;
   paymentId?: string;
 }): string {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://e-commrce-xi.vercel.app';
+  const baseUrl = getCustomerStorefrontUrl();
   const orderUrl = `${baseUrl}/orders/${orderData.orderId}`;
   const receiptUrl = `${baseUrl}/api/receipt/${orderData.orderId}`;
   
@@ -157,7 +165,7 @@ export function generateTicketCreatedEmailHTML(ticketData: {
   priority: string;
   ticketId: string;
 }): string {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://e-commrce-xi.vercel.app';
+  const baseUrl = getCustomerStorefrontUrl();
   const ticketUrl = `${baseUrl}/support/tickets/${ticketData.ticketId}`;
 
   const priorityColors: Record<string, string> = {
@@ -264,7 +272,7 @@ export function generateTicketStatusUpdateEmailHTML(ticketData: {
   status: string;
   ticketId: string;
 }): string {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://e-commrce-xi.vercel.app';
+  const baseUrl = getCustomerStorefrontUrl();
   const ticketUrl = `${baseUrl}/support/tickets/${ticketData.ticketId}`;
 
   const statusColors: Record<string, string> = {
@@ -363,7 +371,7 @@ export function generateTicketReplyEmailHTML(ticketData: {
   adminName?: string;
   ticketId: string;
 }): string {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://e-commrce-xi.vercel.app';
+  const baseUrl = getCustomerStorefrontUrl();
   const ticketUrl = `${baseUrl}/support/tickets/${ticketData.ticketId}`;
 
   return `
@@ -458,7 +466,7 @@ export function generateCancelReturnRequestEmailHTML(data: {
   returnType?: 'refund' | 'replacement';
   orderId: string;
 }): string {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://e-commrce-xi.vercel.app';
+  const baseUrl = getCustomerStorefrontUrl();
   const orderUrl = `${baseUrl}/orders/${data.orderId}`;
   const isCancel = data.type === 'cancel';
   const title = isCancel ? 'Cancellation Request Submitted' : 'Return Request Submitted';
@@ -569,7 +577,7 @@ export function generateCancelReturnStatusEmailHTML(data: {
   orderId: string;
   adminNotes?: string;
 }): string {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://e-commrce-xi.vercel.app';
+  const baseUrl = getCustomerStorefrontUrl();
   const orderUrl = `${baseUrl}/orders/${data.orderId}`;
   const isCancel = data.type === 'cancel';
   
@@ -671,7 +679,7 @@ export function generateOTPEmailHTML(data: {
   const siteName = process.env.NEXT_PUBLIC_SITE_NAME || 'Ecommerce Store';
   const supportEmail = process.env.SUPPORT_EMAIL || 'support@tryvvo.com';
   const supportPhone = process.env.SUPPORT_PHONE || '';
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://e-commrce-xi.vercel.app';
+  const baseUrl = getCustomerStorefrontUrl();
   const isLogin = data.purpose === 'login';
   const expiryMinutes = data.expiryMinutes || 10;
 

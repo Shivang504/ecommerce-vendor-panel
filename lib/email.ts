@@ -360,9 +360,15 @@ export function generateOrderConfirmationEmailHTML(orderData: {
   companyLogo?: string;
   siteName?: string;
 }): string {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://e-commrce-xi.vercel.app';
-  const orderUrl = `${baseUrl}/orders/${orderData.orderId}`;
-  const siteName = orderData.siteName || 'Ecommerce Store';
+  // Customer emails must open the storefront order page, never the supplier host
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_STOREFRONT_URL ||
+    'https://www.tryvvo.com'
+  ).replace(/\/$/, '');
+  const orderRef = orderData.orderId || orderData.orderNumber;
+  const orderUrl = `${baseUrl}/orders/${orderRef}`;
+  const siteName = orderData.siteName || 'Tryvvo';
   
   return `<!DOCTYPE html>
 <html>
