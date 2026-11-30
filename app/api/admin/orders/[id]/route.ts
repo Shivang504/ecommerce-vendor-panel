@@ -7,8 +7,43 @@ import { generateOrderStatusUpdateEmailHTML, generatePaymentStatusUpdateEmailHTM
 import { ObjectId } from 'mongodb';
 import { getUserFromRequest, isVendor, isAdmin } from '@/lib/auth';
 import { isShiprocketEnabled } from '@/lib/shiprocket-env';
-import { resolveVendorPickupAddress } from '@/lib/vendor-pickup';
+import { getDefaultPickupAddress, resolveVendorPickupAddress } from '@/lib/vendor-pickup';
+import { getVendorById } from '@/lib/models/vendor';
 import { isCodPayment } from '@/lib/cod-charge';
+
+async function resolveOrderPrimaryDispatch(order: {
+  items?: Array<{ vendorId?: string | { toString(): string } }>;
+}) {
+  const vendorId = order.items
+    ?.map(item => (item.vendorId ? String(item.vendorId) : ''))
+    .find(Boolean);
+  if (!vendorId) return null;
+
+  try {
+    const vendor = await getVendorById(vendorId);
+    const primary = getDefaultPickupAddress(vendor as any);
+    if (!primary) return null;
+    return {
+      vendorId,
+      label: primary.label,
+      address1: primary.address1,
+      address2: primary.address2 || '',
+      city: primary.city,
+      state: primary.state,
+      pinCode: primary.pinCode,
+      country: primary.country || 'India',
+      phone: primary.phone || '',
+      isPrimary: true,
+      shiprocketVerified: !!primary.shiprocketVerified,
+      shiprocketPickupCode: primary.shiprocketPickupCode || '',
+      shiprocketSyncedAt: primary.shiprocketSyncedAt || '',
+      shiprocketSyncError: primary.shiprocketSyncError || '',
+    };
+  } catch (error) {
+    console.warn('[Order GET] Could not resolve primary dispatch address:', error);
+    return null;
+  }
+}
 
 interface ShiprocketSyncPayload {
   attempted: boolean;
@@ -113,11 +148,14 @@ export async function GET(
     }
     // Admins can view all orders
 
+    const primaryDispatch = await resolveOrderPrimaryDispatch(order);
+
     return NextResponse.json({
       success: true,
       order: {
         ...order,
         _id: order._id?.toString(),
+        primaryDispatch,
       },
     });
   } catch (error: any) {
