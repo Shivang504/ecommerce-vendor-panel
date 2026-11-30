@@ -539,7 +539,9 @@ export async function PUT(
               ...(serviceabilityResult.couriers.length > 5 && { moreAvailable: serviceabilityResult.couriers.length - 5 }),
             });
             
-            // Lock to checkout-selected courier so customer shipping price does not change
+            // Prefer checkout courier only when it is still serviceable for THIS pickup pin.
+            // Checkout may have used a different/wrong source pin — forcing that courier made
+            // vendor Ready for Pickup fail while Super Admin auto-assign still succeeded.
             let fastestCourierId: number | undefined = undefined;
             let fastestCourierName: string | undefined = undefined;
             const checkoutCourier = (currentOrder as any).selectedCourier as
@@ -550,12 +552,31 @@ export async function PUT(
                   estimatedDays?: number;
                 }
               | undefined;
-            const { resolveCourierForShipment } = await import('@/lib/shiprocket');
-            const lockedCourier = resolveCourierForShipment(
-              serviceabilityResult.couriers || [],
-              checkoutCourier?.courierId,
-              checkoutCourier
+            const { resolveCourierForShipment, selectCheapestCourier } = await import(
+              '@/lib/shiprocket'
             );
+            const liveCouriers = serviceabilityResult.couriers || [];
+            const checkoutStillServiceable = !!(
+              checkoutCourier?.courierId &&
+              liveCouriers.some(c => c.courierId === checkoutCourier.courierId)
+            );
+            const lockedCourier = checkoutStillServiceable
+              ? resolveCourierForShipment(
+                  liveCouriers,
+                  checkoutCourier?.courierId,
+                  checkoutCourier
+                )
+              : selectCheapestCourier(liveCouriers);
+            if (!checkoutStillServiceable && checkoutCourier?.courierId) {
+              console.warn(
+                '[Ready for Pickup] Checkout courier not serviceable for primary pickup pin — using cheapest live courier first',
+                {
+                  checkoutCourierId: checkoutCourier.courierId,
+                  pickupPincode: vendorPickupAddress.pincode,
+                  deliveryPincode: currentOrder.shippingAddress.postalCode,
+                }
+              );
+            }
             if (lockedCourier) {
               fastestCourierId = lockedCourier.courierId;
               fastestCourierName = lockedCourier.courierName;
@@ -563,11 +584,9 @@ export async function PUT(
                 courierId: fastestCourierId,
                 courierName: fastestCourierName,
                 rate: lockedCourier.rate,
-                source:
-                  checkoutCourier?.courierId &&
-                  fastestCourierId === checkoutCourier.courierId
-                    ? 'checkout-locked'
-                    : 'pickup-cheapest-fallback',
+                source: checkoutStillServiceable
+                  ? 'checkout-locked'
+                  : 'pickup-cheapest-for-primary-pin',
                 checkoutCourierId: checkoutCourier?.courierId || 'none',
                 checkoutRate: checkoutCourier?.rate ?? null,
               });
@@ -603,93 +622,68 @@ export async function PUT(
             }
             
             if (shiprocketResult.success && shiprocketResult.shipmentId) {
-              // Automatically assign fastest courier
+              // Same workflow as Super Admin: try checkout-locked courier, then Shiprocket auto-assign.
+              // Vendors previously hard-failed on the first AWB error (e.g. courier unavailable for primary pin).
               let assignedCourierName = shiprocketResult.courierName || fastestCourierName;
               let awbCode = shiprocketResult.awbCode;
-              
-              // Always try to assign courier if we have a courier ID
               let awbResult: any = null;
-              if (fastestCourierId) {
+
+              const tryAssignAwb = async (courierId?: number) => {
                 console.log('[Ready for Pickup] 🎫 Generating AWB (Air Waybill)...', {
                   shipmentId: shiprocketResult.shipmentId,
-                  courierId: fastestCourierId,
-                  courierName: fastestCourierName,
+                  courierId: courierId || 'auto',
+                  courierName: fastestCourierName || 'auto',
                 });
-                
                 const awbStartTime = Date.now();
-                awbResult = await generateShiprocketAWB(shiprocketResult.shipmentId, fastestCourierId);
-                const awbEndTime = Date.now();
-                const awbDuration = awbEndTime - awbStartTime;
-                
-                if (awbResult.success) {
-                  if (awbResult.courierName) {
-                    assignedCourierName = awbResult.courierName;
-                  }
-                  if (awbResult.awbCode) {
-                    awbCode = awbResult.awbCode;
-                  }
-                  console.log('[Ready for Pickup] ✅ AWB Generated Successfully:', {
-                    awbCode: awbCode,
-                    courierName: assignedCourierName,
-                    courierId: fastestCourierId,
-                    duration: `${awbDuration}ms`,
-                  });
-                } else {
-                  const awbErr = awbResult.error || 'AWB could not be assigned';
-                  console.error('[Ready for Pickup] ❌ AWB Generation Failed:', {
-                    error: awbErr,
-                    shipmentId: shiprocketResult.shipmentId,
-                    courierId: fastestCourierId,
-                    duration: `${awbDuration}ms`,
-                  });
-                  shiprocketSync = {
-                    attempted: true,
-                    enabled: true,
-                    success: false,
-                    error: awbErr,
-                    shipmentId: shiprocketResult.shipmentId,
-                    courierName: fastestCourierName,
-                    pickupSource: shiprocketResult.pickupSource || 'vendor_profile',
-                    pickupLocationUsed: shiprocketResult.pickupLocationUsed,
-                  };
-                  await saveShiprocketSync(id, shiprocketSync);
-                  return readyForPickupFailedResponse(currentOrder, awbErr, shiprocketSync);
-                }
-              } else {
-                console.warn('[Ready for Pickup] ⚠️ No courier from serviceability — trying Shiprocket auto-assign AWB');
-                awbResult = await generateShiprocketAWB(shiprocketResult.shipmentId);
-                if (awbResult.success) {
-                  if (awbResult.courierName) assignedCourierName = awbResult.courierName;
-                  if (awbResult.awbCode) awbCode = awbResult.awbCode;
-                  console.log('[Ready for Pickup] ✅ AWB auto-assigned:', {
-                    awbCode,
-                    courierName: assignedCourierName,
-                  });
-                } else {
-                  const awbErr = awbResult.error || 'AWB could not be assigned';
-                  console.error('[Ready for Pickup] ❌ AWB auto-assign failed:', awbErr);
-                  shiprocketSync = {
-                    attempted: true,
-                    enabled: true,
-                    success: false,
-                    error: awbErr,
-                    shipmentId: shiprocketResult.shipmentId,
-                    pickupSource: shiprocketResult.pickupSource || 'vendor_profile',
-                    pickupLocationUsed: shiprocketResult.pickupLocationUsed,
-                  };
-                  await saveShiprocketSync(id, shiprocketSync);
-                  return readyForPickupFailedResponse(currentOrder, awbErr, shiprocketSync);
-                }
+                const result = await generateShiprocketAWB(
+                  shiprocketResult.shipmentId!,
+                  courierId
+                );
+                console.log('[Ready for Pickup] AWB attempt result:', {
+                  success: result.success,
+                  awbCode: result.awbCode || null,
+                  error: result.error || null,
+                  courierId: courierId || 'auto',
+                  duration: `${Date.now() - awbStartTime}ms`,
+                });
+                return result;
+              };
+
+              if (fastestCourierId) {
+                awbResult = await tryAssignAwb(fastestCourierId);
+              }
+              if ((!awbResult || !awbResult.success || !awbResult.awbCode) && !awbCode) {
+                console.warn(
+                  '[Ready for Pickup] ⚠️ Checkout/preferred courier AWB failed — retrying Shiprocket auto-assign (admin parity)'
+                );
+                awbResult = await tryAssignAwb(undefined);
+              }
+
+              if (awbResult?.success) {
+                if (awbResult.courierName) assignedCourierName = awbResult.courierName;
+                if (awbResult.awbCode) awbCode = awbResult.awbCode;
+                console.log('[Ready for Pickup] ✅ AWB Generated Successfully:', {
+                  awbCode,
+                  courierName: assignedCourierName,
+                  courierId: fastestCourierId || 'auto',
+                });
               }
 
               if (!awbCode) {
-                const awbErr = 'AWB could not be assigned. Please try again or contact support.';
+                const awbErr =
+                  awbResult?.error ||
+                  'AWB could not be assigned after checkout courier and auto-assign attempts. Please try again or contact support.';
+                console.error('[Ready for Pickup] ❌ AWB Generation Failed after retries:', {
+                  error: awbErr,
+                  shipmentId: shiprocketResult.shipmentId,
+                });
                 shiprocketSync = {
                   attempted: true,
                   enabled: true,
                   success: false,
                   error: awbErr,
                   shipmentId: shiprocketResult.shipmentId,
+                  courierName: fastestCourierName,
                   pickupSource: shiprocketResult.pickupSource || 'vendor_profile',
                   pickupLocationUsed: shiprocketResult.pickupLocationUsed,
                 };
