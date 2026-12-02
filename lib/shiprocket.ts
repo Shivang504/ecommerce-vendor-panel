@@ -1408,6 +1408,31 @@ async function findPickupLocation(
   }
 }
 
+/** Product prices plus the COD fee. Shipping freight stays off the label. */
+function applyCodChargeToShiprocketInvoice(
+  orderItems: ShiprocketOrderItem[],
+  pricing: { codCharge?: number } | undefined,
+  isCod: boolean
+): number {
+  const codFee = isCod ? Math.max(0, Number(pricing?.codCharge || 0)) : 0;
+  if (codFee > 0) {
+    orderItems.push({
+      name: 'COD Charge',
+      sku: 'COD-CHARGE',
+      units: 1,
+      selling_price: Number(codFee.toFixed(2)),
+      discount: 0,
+      tax: 0,
+      hsn: '998599',
+    });
+  }
+  return Number(
+    orderItems
+      .reduce((sum, item) => sum + Number(item.selling_price) * Number(item.units), 0)
+      .toFixed(2)
+  );
+}
+
 /**
  * Create Shiprocket order
  * @param orderData - Order data from our system
@@ -1456,6 +1481,7 @@ export async function createShiprocketOrder(
       subtotal: number;
       discount: number;
       shipping: number;
+      codCharge?: number;
       tax: number;
       total: number;
     };
@@ -1587,6 +1613,12 @@ export async function createShiprocketOrder(
       hsn: item.hsn || '62046990', // Default HSN for clothing/apparel if not provided
     }));
 
+    const invoiceSubTotal = applyCodChargeToShiprocketInvoice(
+      orderItems,
+      orderData.pricing,
+      isCodPayment(orderData.paymentMethod)
+    );
+
     // Determine if shipping is same as billing
     const shippingIsBilling = 
       orderData.shippingAddress.postalCode === orderData.billingAddress.postalCode &&
@@ -1647,7 +1679,8 @@ export async function createShiprocketOrder(
       shipping_is_billing: shippingIsBilling,
       order_items: orderItems,
       payment_method: isCodPayment(orderData.paymentMethod) ? 'COD' : 'Prepaid',
-      sub_total: orderData.pricing.subtotal,
+      sub_total: invoiceSubTotal,
+      shipping_charges: 0,
       length: length,
       breadth: breadth,
       height: height,
@@ -1668,9 +1701,9 @@ export async function createShiprocketOrder(
     requestBody.shipping_email = orderData.shippingAddress.email || orderData.billingAddress.email;
     requestBody.shipping_phone = formatPhoneForShiprocket(orderData.shippingAddress.phone);
 
-    // Add COD amount if payment method is COD
+    // Courier collects product price + COD fee. Freight is already inside the selling price.
     if (isCodPayment(orderData.paymentMethod)) {
-      requestBody.cod_amount = orderData.pricing.total;
+      requestBody.cod_amount = invoiceSubTotal;
     }
 
     const pickupSource = 'vendor_profile' as const;
@@ -2065,6 +2098,7 @@ export async function updateShiprocketOrder(
     };
     pricing?: {
       subtotal: number;
+      codCharge?: number;
       total: number;
     };
     paymentMethod?: string;
@@ -2158,11 +2192,26 @@ export async function updateShiprocketOrder(
       requestBody.billing_phone = formatPhoneForShiprocket(updateData.billingAddress.phone);
     }
 
-    // Update pricing if provided
+    // Update pricing if provided. Label total is product price + COD fee, never freight.
     if (updateData.pricing) {
-      requestBody.sub_total = updateData.pricing.subtotal;
-      if (isCodPayment(updateData.paymentMethod)) {
-        requestBody.cod_amount = updateData.pricing.total;
+      const isCod = isCodPayment(updateData.paymentMethod);
+      const codFee = isCod ? Math.max(0, Number(updateData.pricing.codCharge || 0)) : 0;
+      const subTotal = Number((Number(updateData.pricing.subtotal || 0) + codFee).toFixed(2));
+      requestBody.sub_total = subTotal;
+      requestBody.shipping_charges = 0;
+      if (isCod) {
+        requestBody.cod_amount = subTotal;
+      }
+      if (codFee > 0 && Array.isArray(requestBody.order_items)) {
+        requestBody.order_items.push({
+          name: 'COD Charge',
+          sku: 'COD-CHARGE',
+          units: 1,
+          selling_price: Number(codFee.toFixed(2)),
+          discount: 0,
+          tax: 0,
+          hsn: '998599',
+        });
       }
     }
 
