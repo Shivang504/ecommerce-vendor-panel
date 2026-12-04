@@ -1396,17 +1396,6 @@ export default function OrderDetailPage() {
               </Card>
             )}
 
-            {(order.tracking?.shiprocketShipmentId || order.tracking?.trackingNumber) && (
-              <LiveTrackingCard
-                orderId={orderId}
-                initial={{
-                  courierName: order.tracking?.courierName,
-                  trackingNumber: order.tracking?.trackingNumber,
-                  estimatedDelivery: order.tracking?.estimatedDelivery,
-                }}
-              />
-            )}
-
             {/* Shipping label */}
             {order.tracking && (
               <Card className='p-6'>
@@ -1533,6 +1522,25 @@ export default function OrderDetailPage() {
             )}
           </div>
         </div>
+
+        {(order.tracking?.shiprocketShipmentId || order.tracking?.trackingNumber) && (
+          <div className='mt-6'>
+            <LiveTrackingCard
+              orderId={orderId}
+              initial={{
+                courierName: order.tracking?.courierName,
+                trackingNumber: order.tracking?.trackingNumber,
+                estimatedDelivery: order.tracking?.estimatedDelivery,
+                destination: [
+                  order.shippingAddress?.city,
+                  order.shippingAddress?.state,
+                  order.shippingAddress?.postalCode,
+                  order.shippingAddress?.country,
+                ].filter(Boolean).join(', '),
+              }}
+            />
+          </div>
+        )}
 
         {/* Update Status Dialog */}
         <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
