@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
-import { getUserFromRequest } from '@/lib/auth';
+import { getUserFromRequest, isVendor } from '@/lib/auth';
 import { parseDashboardMonth } from '@/lib/dashboard-month';
 import { getDashboardAnalytics } from '@/lib/dashboard-data';
 import { generateDashboardReportHTML, renderDashboardPdf } from '@/lib/dashboard-pdf';
@@ -13,6 +13,12 @@ export async function GET(request: NextRequest) {
   try {
     const { db } = await connectToDatabase();
     const currentUser = getUserFromRequest(request);
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+    if (!isVendor(currentUser)) {
+      return NextResponse.json({ error: 'Vendor access required' }, { status: 403 });
+    }
     const { searchParams } = new URL(request.url);
 
     const monthRange = parseDashboardMonth(

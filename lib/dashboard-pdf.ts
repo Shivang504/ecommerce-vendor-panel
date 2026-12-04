@@ -69,31 +69,12 @@ export function generateDashboardReportHTML(
     color: '#10b981',
   }));
 
-  const maxExpense = Math.max(...data.revenueData.map((r) => r.expense), 1);
-  const expenseBars = data.revenueData.map((r) => ({
-    label: r.month,
-    value: r.expense,
-    color: '#f59e0b',
-  }));
-
   const kpiCards = [
     { label: 'Total orders', stat: data.stats.totalOrders },
     { label: 'Pending', stat: data.stats.pendingOrders },
     { label: 'Cancelled', stat: data.stats.cancelledOrders },
     { label: 'Returns', stat: data.stats.returnedItems },
   ];
-
-  const vendorRows = data.topProducts
-    .map(
-      (v) => `
-      <tr>
-        <td>${escapeHtml(v.supplier)}</td>
-        <td>${escapeHtml(v.products)}</td>
-        <td>${typeof v.revenue === 'number' && v.revenue > 0 ? formatInr(Math.round(v.revenue)) : '—'}</td>
-        <td>${escapeHtml(v.contact)}</td>
-      </tr>`
-    )
-    .join('');
 
   const productRows = data.topDeals
     .map(
@@ -234,9 +215,7 @@ export function generateDashboardReportHTML(
   </div>
 
   <div class="summary-row">
-    <div class="summary-pill"><strong>${data.summary.totalProducts.toLocaleString('en-IN')}</strong> products</div>
-    <div class="summary-pill"><strong>${data.summary.totalCustomers.toLocaleString('en-IN')}</strong> customers</div>
-    <div class="summary-pill"><strong>${data.summary.totalVendors.toLocaleString('en-IN')}</strong> vendors</div>
+    <div class="summary-pill"><strong>${data.summary.totalProducts.toLocaleString('en-IN')}</strong> active products</div>
     <div class="summary-pill"><strong>${data.summary.totalOrders.toLocaleString('en-IN')}</strong> orders (period)</div>
   </div>
 
@@ -256,14 +235,10 @@ export function generateDashboardReportHTML(
     </div>
   </div>
 
-  <div class="section two-col">
+  <div class="section">
     <div class="chart-box">
-      <h3>Revenue — order value (7 months)</h3>
+      <h3>Product sales (7 months)</h3>
       ${barChart(revenueBars, maxRevenue)}
-    </div>
-    <div class="chart-box">
-      <h3>Shipping & fees (7 months)</h3>
-      ${barChart(expenseBars, maxExpense)}
     </div>
   </div>
 
@@ -274,14 +249,7 @@ export function generateDashboardReportHTML(
     </div>
   </div>
 
-  <div class="section two-col">
-    <div>
-      <h2>Top vendors</h2>
-      <table>
-        <thead><tr><th>Vendor</th><th>Orders</th><th>Revenue</th><th>Contact</th></tr></thead>
-        <tbody>${vendorRows || '<tr><td colspan="4" class="empty">No vendor activity</td></tr>'}</tbody>
-      </table>
-    </div>
+  <div class="section">
     <div>
       <h2>Best selling products</h2>
       <table>
@@ -301,7 +269,7 @@ export function generateDashboardReportHTML(
     </table>
   </div>
 
-  <div class="footer">Confidential — ${escapeHtml(siteName)} admin dashboard export</div>
+  <div class="footer">Confidential — ${escapeHtml(siteName)} vendor dashboard export</div>
 </body>
 </html>`;
 }

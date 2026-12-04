@@ -1,15 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
-import { getUserFromRequest } from '@/lib/auth';
+import { getUserFromRequest, isVendor } from '@/lib/auth';
 import { parseDashboardMonth } from '@/lib/dashboard-month';
 import { getDashboardAnalytics } from '@/lib/dashboard-data';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
     const { db } = await connectToDatabase();
     const currentUser = getUserFromRequest(request);
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+    if (!isVendor(currentUser)) {
+      return NextResponse.json({ error: 'Vendor access required' }, { status: 403 });
+    }
     const { searchParams } = new URL(request.url);
 
     const monthRange = parseDashboardMonth(
@@ -21,7 +27,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(data, {
       headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+        'Cache-Control': 'private, no-store',
       },
     });
   } catch (error: unknown) {

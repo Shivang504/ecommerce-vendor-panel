@@ -39,6 +39,12 @@ function isVendorUser(user: DashboardUserContext | null | undefined) {
   return user?.role === 'vendor';
 }
 
+function vendorIdVariants(vendorId: string) {
+  const variants: Array<string | ObjectId> = [vendorId];
+  if (ObjectId.isValid(vendorId)) variants.push(new ObjectId(vendorId));
+  return variants;
+}
+
 function formatChange(current: number, previous: number, suffix: string) {
   if (previous <= 0) {
     return { change: 'No prior data', trend: 'up' as const };
@@ -63,10 +69,14 @@ export async function getDashboardAnalytics(
     status: { $in: ['active', 'Active', 'Published'] },
   };
   const orderFilter: Record<string, unknown> = {};
+  const vendorIds =
+    currentUser?.id && isVendorUser(currentUser) ? vendorIdVariants(currentUser.id) : [];
+  const vendorItemFilter =
+    vendorIds.length > 0 ? { 'items.vendorId': { $in: vendorIds } } : {};
 
-  if (currentUser && isVendorUser(currentUser)) {
-    productFilter.vendorId = currentUser.id;
-    orderFilter['items.vendorId'] = currentUser.id;
+  if (vendorIds.length > 0) {
+    productFilter.vendorId = { $in: vendorIds };
+    orderFilter['items.vendorId'] = { $in: vendorIds };
   }
 
   const monthOrderFilter = {
@@ -107,10 +117,16 @@ export async function getDashboardAnalytics(
       orderStatus: 'cancelled',
     }),
 
-    db.collection('orders').countDocuments({
-      ...monthOrderFilter,
-      'items.itemStatus': 'returned',
-    }),
+    db.collection('orders')
+      .aggregate([
+        { $match: monthOrderFilter },
+        { $unwind: '$items' },
+        { $match: { ...vendorItemFilter, 'items.itemStatus': 'returned' } },
+        { $group: { _id: '$_id' } },
+        { $count: 'count' },
+      ])
+      .toArray()
+      .then((result) => result[0]?.count || 0),
 
     db.collection('products').countDocuments(productFilter),
 
@@ -129,25 +145,43 @@ export async function getDashboardAnalytics(
         const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
         const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59);
 
-        const monthRevenue = await db
-          .collection('orders')
-          .aggregate([
-            {
-              $match: {
-                ...orderFilter,
-                createdAt: { $gte: monthStart, $lte: monthEnd },
-                orderStatus: { $ne: 'cancelled' },
-              },
+        const monthRevenue = await db.collection('orders').aggregate([
+          {
+            $match: {
+              ...orderFilter,
+              createdAt: { $gte: monthStart, $lte: monthEnd },
+              orderStatus: { $ne: 'cancelled' },
             },
-            {
-              $group: {
-                _id: null,
-                income: { $sum: '$total' },
-                expense: { $sum: { $ifNull: ['$shipping', 0] } },
-              },
-            },
-          ])
-          .toArray();
+          },
+          ...(vendorIds.length > 0
+            ? [
+                { $unwind: '$items' },
+                { $match: vendorItemFilter },
+                {
+                  $group: {
+                    _id: null,
+                    income: {
+                      $sum: {
+                        $ifNull: [
+                          '$items.total',
+                          { $multiply: ['$items.price', '$items.quantity'] },
+                        ],
+                      },
+                    },
+                    expense: { $sum: 0 },
+                  },
+                },
+              ]
+            : [
+                {
+                  $group: {
+                    _id: null,
+                    income: { $sum: { $ifNull: ['$pricing.total', 0] } },
+                    expense: { $sum: { $ifNull: ['$pricing.shipping', 0] } },
+                  },
+                },
+              ]),
+        ]).toArray();
 
         months.push({
           month: date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
@@ -169,6 +203,7 @@ export async function getDashboardAnalytics(
           },
         },
         { $unwind: '$items' },
+        ...(vendorIds.length > 0 ? [{ $match: vendorItemFilter }] : []),
         {
           $group: {
             _id: '$items.productId',
@@ -225,7 +260,9 @@ export async function getDashboardAnalytics(
         return buildCategoryDistribution(db, categories.slice(0, 10));
       }),
 
-    db
+    isVendorUser(currentUser)
+      ? Promise.resolve([])
+      : db
       .collection('orders')
       .aggregate([
         {
@@ -236,6 +273,7 @@ export async function getDashboardAnalytics(
           },
         },
         { $unwind: '$items' },
+        ...(vendorIds.length > 0 ? [{ $match: vendorItemFilter }] : []),
         {
           $group: {
             _id: '$items.vendorId',
@@ -278,28 +316,43 @@ export async function getDashboardAnalytics(
         });
       }),
 
-    db
-      .collection('orders')
-      .find(monthOrderFilter)
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .project({
-        _id: 1,
-        orderNumber: 1,
-        customerName: 1,
-        customerEmail: 1,
-        items: { $slice: ['$items', 1] },
-        total: 1,
-        orderStatus: 1,
-        createdAt: 1,
-      })
+    db.collection('orders')
+      .aggregate([
+        { $match: monthOrderFilter },
+        { $unwind: '$items' },
+        { $match: vendorItemFilter },
+        {
+          $group: {
+            _id: '$_id',
+            orderNumber: { $first: '$orderNumber' },
+            customerName: { $first: '$customerName' },
+            customerEmail: { $first: '$customerEmail' },
+            productNames: { $push: '$items.productName' },
+            price: {
+              $sum: {
+                $ifNull: [
+                  '$items.total',
+                  { $multiply: ['$items.price', '$items.quantity'] },
+                ],
+              },
+            },
+            orderStatus: { $first: '$orderStatus' },
+            createdAt: { $first: '$createdAt' },
+          },
+        },
+        { $sort: { createdAt: -1 } },
+        { $limit: 10 },
+      ])
       .toArray()
       .then((orders) =>
         orders.map((order) => ({
           id: order.orderNumber || order._id.toString().slice(-6).toUpperCase(),
           customer: order.customerName || order.customerEmail || 'Unknown',
-          product: order.items?.[0]?.name || 'Multiple items',
-          price: order.total || 0,
+          product:
+            order.productNames?.length > 1
+              ? `${order.productNames[0]} +${order.productNames.length - 1} more`
+              : order.productNames?.[0] || 'Product',
+          price: order.price || 0,
           status: order.orderStatus || 'pending',
         }))
       ),
@@ -315,10 +368,11 @@ export async function getDashboardAnalytics(
           },
         },
         { $unwind: '$items' },
+        { $match: vendorItemFilter },
         {
           $group: {
             _id: '$items.productId',
-            name: { $first: '$items.name' },
+            name: { $first: '$items.productName' },
             totalSold: { $sum: '$items.quantity' },
             revenue: { $sum: { $multiply: ['$items.price', '$items.quantity'] } },
           },
@@ -359,10 +413,16 @@ export async function getDashboardAnalytics(
       .toArray()
       .then((result) => result[0] || { totalOrders: 0, pendingOrders: 0, cancelledOrders: 0 }),
 
-    db.collection('orders').countDocuments({
-      ...lastMonthOrderFilter,
-      'items.itemStatus': 'returned',
-    }),
+    db.collection('orders')
+      .aggregate([
+        { $match: lastMonthOrderFilter },
+        { $unwind: '$items' },
+        { $match: { ...vendorItemFilter, 'items.itemStatus': 'returned' } },
+        { $group: { _id: '$_id' } },
+        { $count: 'count' },
+      ])
+      .toArray()
+      .then((result) => result[0]?.count || 0),
   ]);
 
   const ordersChange = formatChange(totalOrders, lastMonthStats.totalOrders, 'vs last month');
