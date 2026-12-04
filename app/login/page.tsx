@@ -54,7 +54,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const { settings } = useSettings();
   const siteName = (settings.siteName || 'Tryvvo').replace(/\s+admin$/i, '');
-  const tagline = settings.tagline || 'SHOP · SAVE · SMILE';
   const registerHref = getRegisterHref();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -165,7 +164,16 @@ export default function LoginPage() {
 
       <div className='relative mx-auto grid min-h-screen max-w-[1200px] lg:grid-cols-2'>
         {/* Left marketing */}
-        <section className='relative hidden flex-col justify-center px-10 py-12 lg:flex xl:px-14'>
+        <section className='relative hidden overflow-hidden rounded-r-[32px] lg:flex' aria-label='Tryvvo seller benefits'>
+          {/* Approved DOCX artwork. The right half is cropped because the live sign-in form sits beside it. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src='/vendor-sell/signin-bg.jpg'
+            alt=''
+            className='absolute inset-0 h-full w-[200%] max-w-none object-cover object-left'
+            aria-hidden='true'
+          />
+          <div className='sr-only'>
           <div
             className='mb-6 inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white'
             style={{ backgroundColor: PURPLE }}>
@@ -209,29 +217,23 @@ export default function LoginPage() {
               <p className='text-xs text-[#6B6480]'>Campaigns & visibility</p>
             </div>
           </div>
+          </div>
         </section>
 
         {/* Right form */}
         <section className='flex flex-col justify-center px-4 py-10 sm:px-8 lg:px-10'>
           <div className='mb-6 flex items-center justify-center gap-2 lg:justify-end'>
-            {settings.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={settings.logo} alt={siteName} className='h-12 w-auto max-w-[180px] object-contain' />
-            ) : (
-              <>
-                <span
-                  className='flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold text-white'
-                  style={{ background: `linear-gradient(135deg, ${PURPLE}, ${GREEN})` }}>
-                  {siteName[0]?.toUpperCase() || 'T'}
-                </span>
-                <div>
-                  <p className='text-[22px] font-bold leading-none' style={{ color: PURPLE }}>
-                    {siteName.toUpperCase()}
-                  </p>
-                  <p className='mt-1 text-[10px] font-semibold tracking-[0.12em] text-[#3A3350]'>{tagline}</p>
-                </div>
-              </>
-            )}
+            <span
+              className='flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold text-white shadow-sm'
+              style={{ background: `linear-gradient(135deg, ${PURPLE}, ${GREEN})` }}>
+              {siteName[0]?.toUpperCase() || 'T'}
+            </span>
+            <div>
+              <p className='text-[22px] font-bold leading-none' style={{ color: PURPLE }}>
+                {siteName.toUpperCase()}
+              </p>
+              <p className='mt-1 text-[10px] font-semibold tracking-[0.12em] text-[#3A3350]'>SHOP · SAVE · SMILE</p>
+            </div>
           </div>
 
           <div className='mx-auto w-full max-w-[440px] rounded-[24px] border border-[#EDE7F6] bg-white p-6 shadow-xl sm:p-8'>

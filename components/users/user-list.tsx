@@ -204,21 +204,21 @@ export function UserList() {
 
   return (
     <div className='space-y-6'>
-      <div className='flex items-center justify-between'>
-        <h1 className='text-3xl font-bold'>Users</h1>
-        <div className='flex flex-row gap-2'>
+      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
+        <h1 className='page-heading'>Users</h1>
+        <div className='flex flex-wrap gap-2'>
           <Button variant='outline' onClick={handleExport} className='gap-2'>
             <Download className='h-4 w-4' />
             Export
           </Button>
-          <Button onClick={() => router.push('/supplier/users/add')} className='gap-2 bg-[#22c55e]'>
+          <Button onClick={() => router.push('/supplier/users/add')} className='gap-2'>
             <Plus className='h-5 w-5' />
             Add User
           </Button>
         </div>
       </div>
 
-      <Card className='p-6 shadow-md'>
+      <Card className='p-4 sm:p-6'>
         <div className='space-y-4'>
           <div className='flex flex-row flex-wrap gap-2'>
             <div className='flex relative'>
@@ -246,7 +246,7 @@ export function UserList() {
               </TableHeader>
               <DataTableBody loading={loading} data={admins} columns={6} loadingText='Loading users...' emptyText='No users found'>
                 {admins.map(admin => (
-                  <TableRow key={admin._id} className='border-b border-gray-200 hover:bg-green-50 transition-colors duration-150'>
+                  <TableRow key={admin._id} className='border-b border-violet-100 transition-colors duration-150 hover:bg-violet-50/50'>
                     <TableCell className='font-semibold text-gray-900 py-4'>{admin.name}</TableCell>
                     <TableCell className='text-gray-600 py-4'>{admin.email}</TableCell>
                     <TableCell className='text-gray-600 py-4'>{admin.role || '-'}</TableCell>

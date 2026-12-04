@@ -132,8 +132,8 @@ export function Sidebar() {
     localStorage.setItem('sidebarOpen', String(newState));
   };
 
-  const primaryColor = settings.primaryColor || '#5C2D91';
-  const accentColor = settings.accentColor || '#066A2B';
+  const primaryColor = settings.primaryColor || '#6D28D9';
+  const accentColor = settings.accentColor || '#8B5CF6';
 
   const brandBadgeStyle = useMemo(
     () => ({
@@ -495,8 +495,8 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`${isOpen ? 'w-64' : 'w-20'} min-h-screen flex flex-col transition-all duration-300 bg-white border-r border-gray-200`}>
-      <div className='p-4 flex items-center justify-between border-gray-200'>
+      className={`app-sidebar ${isOpen ? 'w-64' : 'w-20'} z-40 flex min-h-screen shrink-0 flex-col border-r border-violet-100 bg-white shadow-[4px_0_24px_rgba(47,27,67,0.04)] transition-all duration-300`}>
+      <div className='flex min-h-16 items-center justify-between border-b border-violet-100 p-4'>
         {isOpen ? (
           <>
             <div className='flex min-w-0 items-center gap-2.5'>
@@ -518,9 +518,9 @@ export function Sidebar() {
               {loading ? (
                 <div className='h-4 w-24 animate-pulse rounded bg-gray-200' />
               ) : (
-                <div className='min-w-0'>
-                  <p className='truncate text-base font-bold text-[#5C2D91]'>{brandName || 'TRYVVO'}</p>
-                  <p className='truncate text-[11px] font-medium text-[#6B6480]'>E-Commerce Supplier</p>
+                <div className='sidebar-brand-copy min-w-0'>
+                  <p className='truncate text-base font-bold text-violet-800'>{brandName || 'TRYVVO'}</p>
+                  <p className='truncate text-[11px] font-medium text-slate-500'>E-Commerce Supplier</p>
                 </div>
               )}
             </div>
@@ -552,9 +552,9 @@ export function Sidebar() {
         )}
       </div>
 
-      {isOpen && <div className='px-4 py-2 text-xs font-bold text-gray-600 uppercase tracking-wider'>MENU</div>}
+      {isOpen && <div className='sidebar-section-label px-5 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400'>Workspace</div>}
 
-      <nav className='flex-1 px-3 py-2 space-y-1 overflow-y-auto'>
+      <nav className='scrollbar-thin flex-1 space-y-1 overflow-y-auto px-3 py-2'>
         {filteredMenuItems.map(item => {
           const isActive = item.href === '/supplier' ? pathname === '/supplier' : pathname === item.href || pathname.startsWith(item.href + '/');
           const IconComponent = item.icon;
@@ -869,7 +869,7 @@ export function Sidebar() {
           </div>
 
           {isOpen && (
-            <div className='min-w-0 flex-1 cursor-pointer'>
+            <div className='sidebar-profile-copy min-w-0 flex-1 cursor-pointer'>
               <p className='truncate text-sm font-semibold text-[#1F1535]'>{userData?.name || 'Admin'}</p>
               <p className='text-[11px] font-medium text-[#6B6480]'>Seller Account</p>
               <button
