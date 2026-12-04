@@ -221,6 +221,7 @@ export interface Order {
   packedAt?: Date;
   readyForPickupAt?: Date;
   shippedAt?: Date;
+  outForDeliveryAt?: Date;
   deliveredAt?: Date;
   cancelledAt?: Date;
   returnedAt?: Date;
@@ -461,6 +462,9 @@ export async function updateOrderStatus(
       case 'shipped':
         updateData.shippedAt = now;
         updateData['tracking.shippedAt'] = now;
+        break;
+      case 'out_for_delivery':
+        updateData.outForDeliveryAt = now;
         break;
       case 'delivered':
         updateData.deliveredAt = now;
