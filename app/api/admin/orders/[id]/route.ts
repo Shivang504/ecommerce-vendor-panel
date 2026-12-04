@@ -424,7 +424,11 @@ export async function PUT(
         });
         
         try {
-          const { createShiprocketOrder, requestShiprocketPickup } = await import('@/lib/shiprocket');
+          const {
+            createShiprocketOrder,
+            requestShiprocketPickup,
+            generateShiprocketAWB,
+          } = await import('@/lib/shiprocket');
           const { db } = await connectToDatabase();
           
           // Check if Shiprocket order already exists
@@ -849,8 +853,41 @@ export async function PUT(
               return readyForPickupFailedResponse(currentOrder, err, shiprocketSync);
             }
           } else {
-            // Shipment already exists, just request pickup
-            console.log('[Ready for Pickup] ℹ️ Shipment already exists, scheduling pickup only...');
+            // Reuse the existing shipment, but never schedule pickup without an AWB.
+            let existingAwbCode =
+              (currentOrder.tracking as any)?.awbCode ||
+              currentOrder.tracking?.trackingNumber;
+            if (!existingAwbCode) {
+              console.log('[Ready for Pickup] Existing shipment has no AWB — retrying assignment', {
+                shipmentId: existingShipmentId,
+              });
+              const awbResult = await generateShiprocketAWB(Number(existingShipmentId));
+              if (!awbResult.success || !awbResult.awbCode) {
+                const awbError =
+                  awbResult.error ||
+                  'Shiprocket shipment is still NEW because no courier AWB could be assigned.';
+                shiprocketSync = {
+                  attempted: true,
+                  enabled: true,
+                  success: false,
+                  error: awbError,
+                  shipmentId: Number(existingShipmentId),
+                  courierName: awbResult.courierName,
+                };
+                await saveShiprocketSync(id, shiprocketSync);
+                return readyForPickupFailedResponse(currentOrder, awbError, shiprocketSync);
+              }
+              existingAwbCode = awbResult.awbCode;
+              await updateTrackingInfo(id, {
+                ...currentOrder.tracking,
+                shiprocketShipmentId: Number(existingShipmentId),
+                trackingNumber: awbResult.awbCode,
+                courierName:
+                  awbResult.courierName || currentOrder.tracking?.courierName,
+              });
+            }
+
+            console.log('[Ready for Pickup] ℹ️ Shipment and AWB exist, scheduling pickup...');
             const pickupResult = await requestShiprocketPickup(existingShipmentId);
             
             if (pickupResult.success) {
