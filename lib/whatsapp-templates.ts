@@ -1,8 +1,22 @@
-import { getEmailStorefrontUrl } from '@/lib/email-brand';
-import { getSupplierPortalOrigin } from '@/lib/storefront-admin';
-
 const siteName = () => process.env.NEXT_PUBLIC_SITE_NAME || 'Tryvvo';
-const storefront = () => getEmailStorefrontUrl();
+
+function storefront() {
+  const raw = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_STOREFRONT_URL ||
+    'https://www.tryvvo.com'
+  )
+    .trim()
+    .replace(/\/$/, '');
+  return raw || 'https://www.tryvvo.com';
+}
+
+function supplierPortal() {
+  const raw = (process.env.NEXT_PUBLIC_SUPPLIER_APP_URL || 'https://supplier.tryvvo.com')
+    .trim()
+    .replace(/\/$/, '');
+  return raw || 'https://supplier.tryvvo.com';
+}
 
 function inr(amount?: number) {
   if (typeof amount !== 'number' || Number.isNaN(amount)) return '';
@@ -47,7 +61,7 @@ export function waVendorNewOrder(params: {
     `Customer: ${params.customerName}`,
     `Items: ${params.itemCount}`,
     params.subtotal != null ? `Your subtotal: ${inr(params.subtotal)}` : '',
-    `Open: ${getSupplierPortalOrigin()}/supplier/orders/${params.orderId}`,
+    `Open: ${supplierPortal()}/supplier/orders/${params.orderId}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -132,7 +146,7 @@ export function waVendorOrderCancelled(params: {
     `Hi ${params.vendorName || 'Vendor'},`,
     `Order ${params.orderNumber} was cancelled.`,
     params.reason ? `Reason: ${params.reason}` : '',
-    `Open: ${getSupplierPortalOrigin()}/supplier/orders/${params.orderId}`,
+    `Open: ${supplierPortal()}/supplier/orders/${params.orderId}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -166,6 +180,6 @@ export function waVendorReturnApproved(params: {
   return [
     `Hi ${params.vendorName || 'Vendor'},`,
     `Return approved for order ${params.orderNumber}.`,
-    `Open: ${getSupplierPortalOrigin()}/supplier/orders/${params.orderId}`,
+    `Open: ${supplierPortal()}/supplier/orders/${params.orderId}`,
   ].join('\n');
 }
