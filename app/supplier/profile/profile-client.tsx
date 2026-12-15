@@ -109,8 +109,7 @@ export function ProfileClient() {
 
   return (
     <AdminLayout>
-      <div className="mx-auto max-w-5xl space-y-5">
-        <h1 className="text-2xl font-semibold tracking-tight">Profile &amp; Bank Details</h1>
+      <div className="mx-auto max-w-6xl space-y-5">
         <ProfileDetails />
         {isVendorUser && <PickupAddressesCard enabled={isVendorUser} />}
         <div>
