@@ -335,11 +335,14 @@ export async function PUT(
       // Handle cancellation - use cancelOrder function which handles Shiprocket cancellation
       if (orderStatus.toLowerCase() === 'cancelled') {
         const cancelledOrder = await cancelOrder(id, adminNotes);
+        const whatsapp = import('@/lib/whatsapp-order-notify').then(({ notifyCustomerCancelledWhatsApp }) =>
+          notifyCustomerCancelledWhatsApp(cancelledOrder, id),
+        ).catch(error => console.error('[Admin Order API] Cancellation WhatsApp failed:', id, error));
         
         // Send email notification to customer
         try {
           if (cancelledOrder && cancelledOrder.customerEmail) {
-            const isPaid = cancelledOrder.paymentStatus === 'paid';
+            const isPaid = cancelledOrder.paymentStatus === 'refunded';
             const emailHTML = generateCancelReturnStatusEmailHTML({
               customerName: cancelledOrder.customerName,
               orderNumber: cancelledOrder.orderNumber,
@@ -365,16 +368,6 @@ export async function PUT(
               console.error('[Admin Order API] ❌ Failed to send cancellation email to:', cancelledOrder.customerEmail);
             }
 
-            const { notifyCustomerCancelledWhatsApp } = await import(
-              '@/lib/whatsapp-order-notify'
-            );
-            await notifyCustomerCancelledWhatsApp(
-              cancelledOrder,
-              id,
-              isPaid
-                ? `Refund of ₹${cancelledOrder.pricing?.total?.toLocaleString('en-IN') || ''} will be processed if payment was made.`
-                : undefined
-            );
           } else {
             console.warn('[Admin Order API] ⚠️ Cannot send email: cancelledOrder or customerEmail is missing', {
               hasOrder: !!cancelledOrder,
@@ -390,6 +383,7 @@ export async function PUT(
           // Don't fail the request if email fails
         }
 
+        await whatsapp;
         const hadShiprocketShipment = Boolean(
           (currentOrder.tracking as { shiprocketShipmentId?: number })?.shiprocketShipmentId ||
             (currentOrder as { shiprocketSync?: { shipmentId?: number; success?: boolean } }).shiprocketSync
@@ -1239,11 +1233,14 @@ export async function DELETE(
     const { reason } = body;
 
     const cancelledOrder = await cancelOrder(id, reason);
+    const whatsapp = import('@/lib/whatsapp-order-notify').then(({ notifyCustomerCancelledWhatsApp }) =>
+      notifyCustomerCancelledWhatsApp(cancelledOrder, id),
+    ).catch(error => console.error('[Admin Order API] Cancellation WhatsApp failed:', id, error));
 
     // Send email notification to customer
     try {
       if (cancelledOrder && cancelledOrder.customerEmail) {
-        const isPaid = cancelledOrder.paymentStatus === 'paid';
+        const isPaid = cancelledOrder.paymentStatus === 'refunded';
         const emailHTML = generateCancelReturnStatusEmailHTML({
           customerName: cancelledOrder.customerName,
           orderNumber: cancelledOrder.orderNumber,
@@ -1269,16 +1266,6 @@ export async function DELETE(
           console.error('[Admin Order API] ❌ Failed to send cancellation email to:', cancelledOrder.customerEmail);
         }
 
-        const { notifyCustomerCancelledWhatsApp } = await import(
-          '@/lib/whatsapp-order-notify'
-        );
-        await notifyCustomerCancelledWhatsApp(
-          cancelledOrder,
-          id,
-          isPaid
-            ? `Refund of ₹${cancelledOrder.pricing?.total?.toLocaleString('en-IN') || ''} will be processed if payment was made.`
-            : undefined
-        );
       } else {
         console.warn('[Admin Order API] ⚠️ Cannot send email: cancelledOrder or customerEmail is missing', {
           hasOrder: !!cancelledOrder,
@@ -1294,6 +1281,7 @@ export async function DELETE(
       // Don't fail the request if email fails
     }
 
+    await whatsapp;
     const hadShiprocketShipment = Boolean(
       (cancelledOrder?.tracking as { shiprocketShipmentId?: number })?.shiprocketShipmentId ||
         (cancelledOrder as { shiprocketSync?: { shipmentId?: number } })?.shiprocketSync?.shipmentId
