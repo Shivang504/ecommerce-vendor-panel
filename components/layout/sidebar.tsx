@@ -77,8 +77,8 @@ export function Sidebar() {
 
   useEffect(() => {
     setMounted(true);
-    const savedOpen = localStorage.getItem('sidebarOpen') !== 'false';
-    setIsOpen(savedOpen);
+    const savedOpen = localStorage.getItem('sidebarOpen');
+    setIsOpen(savedOpen === null ? window.matchMedia('(min-width: 768px)').matches : savedOpen === 'true');
 
     const userStr = localStorage.getItem('adminUser');
     if (userStr) {

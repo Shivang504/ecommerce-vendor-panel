@@ -9,9 +9,12 @@ import {
   Download,
   ChevronLeft,
   ChevronRight,
+  BarChart3,
+  Layers3,
   MoreVertical,
+  Package,
   ShoppingBag,
-  Clock,
+  ShoppingCart,
   XCircle,
   RotateCcw,
   Loader2,
@@ -36,7 +39,6 @@ import { useSettings } from '@/components/settings/settings-provider';
 import { VENDOR_GREEN, VENDOR_GREEN_SOFT, VENDOR_PURPLE, VENDOR_PURPLE_SOFT } from '@/lib/vendor-ui-theme';
 
 const BRAND_WEB = VENDOR_PURPLE;
-const BRAND_MUTED = '#6B6480';
 const BRAND_GREEN = VENDOR_GREEN;
 
 interface DashboardData {
@@ -260,14 +262,14 @@ export function DashboardClient() {
     {
       label: 'Total Orders',
       stat: data.stats.totalOrders,
-      icon: ShoppingBag,
+      icon: ShoppingCart,
       iconBg: VENDOR_PURPLE_SOFT,
       accent: BRAND_WEB,
     },
     {
       label: 'Pending',
       stat: data.stats.pendingOrders,
-      icon: Clock,
+      icon: Package,
       iconBg: VENDOR_GREEN_SOFT,
       accent: BRAND_GREEN,
     },
@@ -275,57 +277,61 @@ export function DashboardClient() {
       label: 'Cancelled',
       stat: data.stats.cancelledOrders,
       icon: XCircle,
-      iconBg: '#EEF0FF',
-      accent: '#4F46E5',
+      iconBg: VENDOR_PURPLE_SOFT,
+      accent: BRAND_WEB,
     },
     {
       label: 'Returns',
       stat: data.stats.returnedItems,
       icon: RotateCcw,
-      iconBg: '#E8F8F4',
-      accent: '#0D9488',
+      iconBg: VENDOR_GREEN_SOFT,
+      accent: BRAND_GREEN,
     },
   ];
 
   const categoryData =
     data.categoryDistribution.length > 0
       ? data.categoryDistribution
-      : [{ name: 'No data', value: 100, color: '#E2E8F0' }];
+      : [{ name: 'No data', value: 100, color: '#EAE2F9' }];
 
   return (
-    <div className='relative min-h-full overflow-hidden pb-12'>
-      {/* Section: background wash image */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src='/vendor-sell/dash-bg.jpg'
-        alt=''
-        className='pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-70'
-        aria-hidden
-      />
-
-      <div className='relative mx-auto max-w-[1600px] space-y-6 px-1 sm:px-2'>
+    <div className='min-h-full pb-12'>
+      <div className='mx-auto max-w-[1600px] space-y-4 px-1 sm:px-2'>
         {/* Section: welcome */}
-        <div className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
-          <div className='flex min-w-0 flex-1 items-center gap-3 sm:gap-5'>
-            <div className='min-w-0'>
-              <p className='text-xs font-semibold uppercase tracking-[0.14em]' style={{ color: BRAND_WEB }}>
-                Overview
-              </p>
-              <h1 className='mt-1 text-2xl font-bold tracking-tight text-[#171128] sm:text-3xl'>
-                Welcome back, {welcomeName} 👋
-              </h1>
-              <p className='mt-1 text-sm text-[#5A5270]'>Here&apos;s what&apos;s happening with your store on {siteLabel}.</p>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src='/vendor-sell/dash-welcome-decor.jpg'
-              alt=''
-              className='hidden h-[88px] w-auto shrink-0 object-contain md:block lg:h-[104px]'
-            />
+        <div className='relative isolate grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center'>
+          <svg
+            aria-hidden='true'
+            viewBox='0 0 480 100'
+            preserveAspectRatio='none'
+            className='pointer-events-none absolute bottom-0 left-1/2 -z-10 hidden h-20 w-1/2 -translate-x-1/2 lg:block'>
+            <path d='M0 100C94 76 138 8 235 8s155 74 245 92Z' fill='url(#dashboard-welcome-wave)' />
+            <defs>
+              <linearGradient id='dashboard-welcome-wave' x2='0' y2='1'>
+                <stop stopColor='#B7E5CF' stopOpacity='.85' />
+                <stop offset='1' stopColor='#DFF0E9' stopOpacity='0' />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div className='min-w-0 py-2'>
+            <p className='text-xs font-semibold uppercase tracking-[0.14em]' style={{ color: BRAND_WEB }}>
+              Overview
+            </p>
+            <h1 className='mt-1 break-words text-2xl font-bold tracking-tight text-[#171128] xl:text-3xl'>
+              Welcome back, <span style={{ color: BRAND_WEB }}>{welcomeName}</span> 👋
+            </h1>
+            <p className='mt-1 text-sm text-[#5A5270]'>Here&apos;s what&apos;s happening with your store on {siteLabel}.</p>
           </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src='/vendor-sell/dash-welcome-decor.jpg'
+            alt=''
+            width={720}
+            height={405}
+            className='hidden h-24 w-auto object-contain mix-blend-multiply lg:block xl:h-28'
+          />
 
-          <div className='flex flex-wrap items-center gap-2'>
-            <div className='flex items-center rounded-full border border-[#E4DFF0] bg-white shadow-sm'>
+          <div className='flex flex-wrap items-center gap-2 lg:justify-end'>
+            <div className='flex max-w-full items-center rounded-full border border-[#E4DFF0] bg-white shadow-sm'>
               <button
                 type='button'
                 onClick={goToPreviousMonth}
@@ -334,7 +340,9 @@ export function DashboardClient() {
                 aria-label='Previous month'>
                 <ChevronLeft className='h-4 w-4' />
               </button>
-              <span className='min-w-[120px] px-2 text-center text-sm font-medium text-[#1F1535]'>{periodLabel}</span>
+              <span className='min-w-0 truncate px-2 text-center text-sm font-medium text-[#1F1535] sm:min-w-[120px]'>
+                {periodLabel}
+              </span>
               <button
                 type='button'
                 onClick={goToNextMonth}
@@ -356,19 +364,20 @@ export function DashboardClient() {
           </div>
         </div>
 
-        {/* Section: KPI cards + wave corner art */}
-        <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+        {/* KPI artwork contains only vector shapes, never a dashboard screenshot. */}
+        <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
           {kpiItems.map(item => (
             <Card
               key={item.label}
-              className='relative overflow-hidden rounded-2xl border border-[#EDE7F6] bg-white p-5 shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src='/vendor-sell/dash-kpi-wave.jpg'
-                alt=''
-                className='pointer-events-none absolute -bottom-2 -right-2 h-20 w-20 object-contain opacity-55'
-                aria-hidden
-              />
+              className='relative isolate overflow-hidden rounded-2xl border border-[#EDE7F6] bg-white p-4 shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
+              <svg
+                aria-hidden='true'
+                viewBox='0 0 112 42'
+                className='pointer-events-none absolute bottom-0 right-0 -z-10 h-8 w-auto lg:h-6 xl:h-8'
+                style={{ color: item.accent }}>
+                <path d='M7 42C43 39 43 22 69 23c22 1 33-9 43-23v42Z' fill='currentColor' opacity='.2' />
+                <path d='M20 42C45 38 53 26 72 26c22 0 31-9 40-21v37Z' fill='currentColor' opacity='.85' />
+              </svg>
               <div className='relative z-10 flex items-start gap-3'>
                 <span
                   className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl'
@@ -398,10 +407,11 @@ export function DashboardClient() {
 
         {/* Charts — Figma: revenue 2/3 + category 1/3 */}
         <div className='grid grid-cols-1 gap-5 lg:grid-cols-3'>
-          <Card className='rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)] lg:col-span-2'>
+          <Card className='min-w-0 overflow-hidden rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)] lg:col-span-2'>
             <div className='p-5 sm:p-6'>
               <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
-                <h3 className='text-lg font-bold' style={{ color: BRAND_WEB }}>
+                <h3 className='flex items-center gap-2 text-lg font-bold' style={{ color: BRAND_WEB }}>
+                  <BarChart3 className='h-5 w-5' aria-hidden />
                   Revenue &amp; Shipping
                 </h3>
                 <div className='flex flex-wrap items-center gap-4'>
@@ -418,7 +428,7 @@ export function DashboardClient() {
                   </select>
                 </div>
               </div>
-              <ResponsiveContainer width='100%' height={300}>
+              <ResponsiveContainer width='100%' height={300} minWidth={0}>
                 <ComposedChart data={data.revenueData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id='colorIncome' x1='0' y1='0' x2='0' y2='1'>
@@ -453,23 +463,24 @@ export function DashboardClient() {
             </div>
           </Card>
 
-          <Card className='rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
+          <Card className='min-w-0 overflow-hidden rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
             <div className='p-5 sm:p-6'>
               <div className='mb-2 flex items-center justify-between'>
-                <h3 className='text-lg font-bold' style={{ color: BRAND_WEB }}>
+                <h3 className='flex items-center gap-2 text-lg font-bold' style={{ color: BRAND_WEB }}>
+                  <Layers3 className='h-5 w-5' aria-hidden />
                   Catalog by Category
                 </h3>
                 <MoreVertical className='h-4 w-4 text-slate-400' />
               </div>
               <div className='relative'>
-                <ResponsiveContainer width='100%' height={220}>
+                <ResponsiveContainer width='100%' height={220} minWidth={0}>
                   <PieChart>
                     <Pie
                       data={categoryData}
                       cx='50%'
                       cy='50%'
-                      innerRadius={58}
-                      outerRadius={88}
+                      innerRadius='58%'
+                      outerRadius='86%'
                       dataKey='value'
                       stroke='none'>
                       {categoryData.map((entry, index) => (
@@ -500,8 +511,8 @@ export function DashboardClient() {
         </div>
 
         {/* Lower sections + cart decor */}
-        <div className='relative grid grid-cols-1 gap-5 lg:grid-cols-[1fr_auto] lg:items-end'>
-          <div className='grid grid-cols-1 gap-5 lg:grid-cols-2'>
+        <div className='grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end'>
+          <div className='grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2'>
             <Card className='rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
               <div className='p-5 sm:p-6'>
                 <div className='mb-4 flex items-center gap-2'>
@@ -570,7 +581,9 @@ export function DashboardClient() {
           <img
             src='/vendor-sell/dash-cart-decor.jpg'
             alt=''
-            className='mx-auto hidden h-40 w-auto object-contain drop-shadow-md lg:mx-0 lg:block lg:h-48'
+            width={720}
+            height={405}
+            className='hidden h-auto w-56 object-contain mix-blend-multiply xl:block 2xl:w-64'
           />
         </div>
 
