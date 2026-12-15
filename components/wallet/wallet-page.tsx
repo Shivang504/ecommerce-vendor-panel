@@ -33,6 +33,7 @@ interface WalletData {
   totalEarnings: number;
   totalWithdrawn: number;
   pendingWithdrawals: number;
+  hasOpenWithdrawal: boolean;
   availableBalance: number;
   recentWithdrawals: Array<{
     _id: string;
@@ -40,6 +41,8 @@ interface WalletData {
     status: 'pending' | 'approved' | 'rejected';
     requestedAt: string;
     processedAt?: string;
+    paidAt?: string;
+    transferReference?: string;
     adminNote?: string;
   }>;
 }
@@ -130,18 +133,17 @@ export function WalletPage() {
   };
 
   const handleWithdraw = async () => {
-    if (!withdrawAmount || parseFloat(withdrawAmount) <= 0) {
+    if (!walletData || walletData.hasOpenWithdrawal || submitting) return;
+    const amount = Number(withdrawAmount);
+    if (!/^\d+(?:\.\d{1,2})?$/.test(withdrawAmount) || !Number.isSafeInteger(Math.round(amount * 100))) {
       toast({
         title: 'Invalid Amount',
-        description: 'Please enter a valid withdrawal amount',
+        description: 'Enter an amount with at most two decimal places.',
         variant: 'destructive',
       });
       return;
     }
 
-    if (!walletData) return;
-
-    const amount = parseFloat(withdrawAmount);
     if (amount > walletData.availableBalance) {
       toast({
         title: 'Insufficient Balance',
@@ -179,6 +181,7 @@ export function WalletPage() {
       const data = await response.json();
 
       if (response.ok) {
+        setWalletData(current => current && { ...current, hasOpenWithdrawal: true });
         toast({
           title: 'Success',
           description: 'Withdrawal request submitted successfully',
@@ -193,6 +196,13 @@ export function WalletPage() {
           description: data.error || 'Failed to submit withdrawal request',
           variant: 'destructive',
         });
+        if (data.code === 'WITHDRAWAL_ALREADY_OPEN') {
+          setWalletData(current => current && { ...current, hasOpenWithdrawal: true });
+          setWithdrawDialogOpen(false);
+          setWithdrawAmount('');
+          setRequestNote('');
+          await fetchWalletData();
+        }
       }
     } catch (error) {
       console.error('Error submitting withdrawal:', error);
@@ -271,11 +281,16 @@ export function WalletPage() {
         <Button
           onClick={() => setWithdrawDialogOpen(true)}
           className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
-          disabled={walletData.availableBalance < 100}>
+          disabled={walletData.availableBalance < 100 || walletData.hasOpenWithdrawal || submitting}>
           <ArrowUpCircle className="w-5 h-5" />
           Request Withdrawal
         </Button>
       </div>
+      {walletData.hasOpenWithdrawal && (
+        <p className="text-sm text-muted-foreground" role="status">
+          You already have an open withdrawal request. You can submit a new request once it is paid or rejected.
+        </p>
+      )}
 
       {/* Wallet Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -302,7 +317,7 @@ export function WalletPage() {
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Total Withdrawn</p>
+              <p className="text-sm text-gray-500">Approved Withdrawals</p>
               <p className="text-2xl font-bold mt-1">₹{walletData.totalWithdrawn.toFixed(2)}</p>
             </div>
             <ArrowDownCircle className="w-10 h-10 text-purple-600" />
@@ -344,7 +359,11 @@ export function WalletPage() {
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
                         {getStatusIcon(withdrawal.status)}
-                        {getStatusBadge(withdrawal.status)}
+                        {withdrawal.paidAt ? (
+                          <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-800">Paid</span>
+                        ) : withdrawal.status === 'approved' ? (
+                          <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800">Approved · awaiting payment</span>
+                        ) : getStatusBadge(withdrawal.status)}
                       </div>
                     </td>
                     <td className="py-3 px-4 text-sm text-gray-600">
@@ -356,7 +375,7 @@ export function WalletPage() {
                         : '-'}
                     </td>
                     <td className="py-3 px-4 text-sm text-gray-600">
-                      {withdrawal.adminNote || '-'}
+                      {withdrawal.transferReference ? `Transfer reference: ${withdrawal.transferReference}` : withdrawal.adminNote || '-'}
                     </td>
                   </tr>
                 ))}
@@ -372,7 +391,7 @@ export function WalletPage() {
           <DialogHeader>
             <DialogTitle>Request Withdrawal</DialogTitle>
             <DialogDescription>
-              Enter the amount you want to withdraw from your wallet
+              Withdraw ₹100 or more, up to your available balance. Your payout details must be verified.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -382,6 +401,7 @@ export function WalletPage() {
                 id="amount"
                 type="number"
                 min="100"
+                step="0.01"
                 max={walletData.availableBalance}
                 value={withdrawAmount}
                 onChange={(e) => setWithdrawAmount(e.target.value)}
@@ -399,6 +419,7 @@ export function WalletPage() {
                 onChange={(e) => setRequestNote(e.target.value)}
                 placeholder="Add any additional notes..."
                 rows={3}
+                maxLength={500}
               />
             </div>
           </div>
@@ -412,7 +433,7 @@ export function WalletPage() {
               }}>
               Cancel
             </Button>
-            <Button onClick={handleWithdraw} disabled={submitting}>
+            <Button onClick={handleWithdraw} disabled={submitting || walletData.hasOpenWithdrawal}>
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
