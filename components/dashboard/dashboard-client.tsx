@@ -19,8 +19,9 @@ import {
 import { canGoToNextMonth, shiftDashboardMonth } from '@/lib/dashboard-month';
 import { toast } from '@/hooks/use-toast';
 import {
-  AreaChart,
   Area,
+  Line,
+  ComposedChart,
   PieChart,
   Pie,
   Cell,
@@ -34,7 +35,6 @@ import { useSettings } from '@/components/settings/settings-provider';
 
 import { VENDOR_GREEN, VENDOR_GREEN_SOFT, VENDOR_PURPLE, VENDOR_PURPLE_SOFT } from '@/lib/vendor-ui-theme';
 
-/** Vendor Final Design palette */
 const BRAND_WEB = VENDOR_PURPLE;
 const BRAND_MUTED = '#6B6480';
 const BRAND_GREEN = VENDOR_GREEN;
@@ -77,7 +77,7 @@ export function DashboardClient() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [{ year, month }, setSelectedMonth] = useState(getInitialMonth);
-  const [periodLabel, setPeriodLabel] = useState('This month');
+  const [periodLabel, setPeriodLabel] = useState('This Month');
 
   const siteLabel = settings.siteName?.trim() || 'Tryvvo';
   const [welcomeName, setWelcomeName] = useState('Seller');
@@ -135,7 +135,7 @@ export function DashboardClient() {
       };
 
       setData(transformedData);
-      setPeriodLabel(dashboardData.period?.label || 'This month');
+      setPeriodLabel(dashboardData.period?.label || 'This Month');
     } catch (error) {
       console.error('[Dashboard] Failed to fetch:', error);
       setData({
@@ -171,12 +171,12 @@ export function DashboardClient() {
   }, [year, month, fetchDashboard]);
 
   const goToPreviousMonth = () => {
-    setSelectedMonth((prev) => shiftDashboardMonth(prev.year, prev.month, -1));
+    setSelectedMonth(prev => shiftDashboardMonth(prev.year, prev.month, -1));
   };
 
   const goToNextMonth = () => {
     if (!canGoToNextMonth(year, month)) return;
-    setSelectedMonth((prev) => shiftDashboardMonth(prev.year, prev.month, 1));
+    setSelectedMonth(prev => shiftDashboardMonth(prev.year, prev.month, 1));
   };
 
   const handleExport = async () => {
@@ -247,33 +247,92 @@ export function DashboardClient() {
     return (
       <div className='rounded-lg border border-slate-200 bg-white p-3 shadow-lg'>
         <p className='mb-2 text-xs font-semibold text-slate-500'>{label}</p>
-        <p className='text-sm font-semibold text-emerald-600'>Income ₹{formatNumber(payload[0]?.value || 0)}</p>
+        {payload.map((entry: any) => (
+          <p key={entry.dataKey} className='text-sm font-semibold' style={{ color: entry.color }}>
+            {entry.name} ₹{formatNumber(entry.value || 0)}
+          </p>
+        ))}
       </div>
     );
   };
 
   const kpiItems = [
-    { label: 'Total Orders', stat: data.stats.totalOrders, icon: ShoppingBag, soft: VENDOR_PURPLE_SOFT, accent: BRAND_WEB },
-    { label: 'Pending', stat: data.stats.pendingOrders, icon: Clock, soft: VENDOR_GREEN_SOFT, accent: BRAND_GREEN },
-    { label: 'Cancelled', stat: data.stats.cancelledOrders, icon: XCircle, soft: VENDOR_PURPLE_SOFT, accent: BRAND_WEB },
-    { label: 'Returns', stat: data.stats.returnedItems, icon: RotateCcw, soft: VENDOR_GREEN_SOFT, accent: BRAND_GREEN },
+    {
+      label: 'Total Orders',
+      stat: data.stats.totalOrders,
+      icon: ShoppingBag,
+      iconBg: VENDOR_PURPLE_SOFT,
+      accent: BRAND_WEB,
+    },
+    {
+      label: 'Pending',
+      stat: data.stats.pendingOrders,
+      icon: Clock,
+      iconBg: VENDOR_GREEN_SOFT,
+      accent: BRAND_GREEN,
+    },
+    {
+      label: 'Cancelled',
+      stat: data.stats.cancelledOrders,
+      icon: XCircle,
+      iconBg: '#EEF0FF',
+      accent: '#4F46E5',
+    },
+    {
+      label: 'Returns',
+      stat: data.stats.returnedItems,
+      icon: RotateCcw,
+      iconBg: '#E8F8F4',
+      accent: '#0D9488',
+    },
   ];
 
+  const categoryData =
+    data.categoryDistribution.length > 0
+      ? data.categoryDistribution
+      : [{ name: 'No data', value: 100, color: '#E2E8F0' }];
+
   return (
-    <div className='min-h-full space-y-6 pb-10'>
-      <div className='mx-auto max-w-[1600px] rounded-[24px] border border-[#EDE7F6] bg-white/90 px-4 py-5 shadow-sm sm:px-6 lg:px-8'>
-        <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
-          <div>
-            <p className='text-xs font-semibold uppercase tracking-wider' style={{ color: BRAND_MUTED }}>
-              Overview
-            </p>
-            <h1 className='text-2xl font-bold tracking-tight' style={{ color: BRAND_WEB }}>
-              Welcome back, {welcomeName} 👋
-            </h1>
-            <p className='mt-1 text-sm text-[#5A5270]'>Here&apos;s what&apos;s happening with your store on {siteLabel}.</p>
+    <div className='relative min-h-full overflow-hidden pb-12'>
+      <div
+        className='pointer-events-none absolute -left-24 -top-16 h-72 w-72 rounded-full opacity-30 blur-3xl'
+        style={{ backgroundColor: VENDOR_GREEN }}
+        aria-hidden
+      />
+      <div
+        className='pointer-events-none absolute -right-20 top-0 h-80 w-80 rounded-full opacity-25 blur-3xl'
+        style={{ backgroundColor: VENDOR_PURPLE }}
+        aria-hidden
+      />
+      <div
+        className='pointer-events-none absolute bottom-0 left-1/3 h-64 w-96 rounded-full opacity-20 blur-3xl'
+        style={{ backgroundColor: VENDOR_PURPLE }}
+        aria-hidden
+      />
+
+      <div className='relative mx-auto max-w-[1600px] space-y-6 px-1 sm:px-2'>
+        {/* Welcome header — Figma */}
+        <div className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
+          <div className='flex min-w-0 flex-1 items-center gap-4'>
+            <div className='min-w-0'>
+              <p className='text-xs font-semibold uppercase tracking-[0.14em]' style={{ color: BRAND_WEB }}>
+                Overview
+              </p>
+              <h1 className='mt-1 text-2xl font-bold tracking-tight text-[#171128] sm:text-3xl'>
+                Welcome back, {welcomeName} 👋
+              </h1>
+              <p className='mt-1 text-sm text-[#5A5270]'>Here&apos;s what&apos;s happening with your store on {siteLabel}.</p>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src='/vendor-sell/dash-welcome-decor.jpg'
+              alt=''
+              className='hidden h-20 w-auto object-contain md:block lg:h-24'
+            />
           </div>
+
           <div className='flex flex-wrap items-center gap-2'>
-            <div className='flex items-center rounded-full border border-[#E4DFF0] bg-white'>
+            <div className='flex items-center rounded-full border border-[#E4DFF0] bg-white shadow-sm'>
               <button
                 type='button'
                 onClick={goToPreviousMonth}
@@ -282,9 +341,7 @@ export function DashboardClient() {
                 aria-label='Previous month'>
                 <ChevronLeft className='h-4 w-4' />
               </button>
-              <span className='min-w-[120px] px-2 text-center text-sm font-medium text-[#1F1535]'>
-                {periodLabel}
-              </span>
+              <span className='min-w-[120px] px-2 text-center text-sm font-medium text-[#1F1535]'>{periodLabel}</span>
               <button
                 type='button'
                 onClick={goToNextMonth}
@@ -300,76 +357,78 @@ export function DashboardClient() {
               disabled={exporting || loading || !data}
               className='inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60'
               style={{ backgroundColor: BRAND_WEB }}>
-              {exporting ? (
-                <Loader2 className='h-4 w-4 animate-spin' />
-              ) : (
-                <Download className='h-4 w-4' />
-              )}
+              {exporting ? <Loader2 className='h-4 w-4 animate-spin' /> : <Download className='h-4 w-4' />}
               {exporting ? 'Exporting…' : 'Export'}
             </button>
           </div>
         </div>
-      </div>
 
-      <div className='mx-auto max-w-[1600px] space-y-6'>
-        {/* KPI */}
+        {/* KPI cards — white cards, icon left */}
         <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
-          {kpiItems.map((item, index) => (
+          {kpiItems.map(item => (
             <Card
-              key={index}
-              className='border-0 p-5 shadow-sm transition hover:shadow-md'
-              style={{ backgroundColor: item.soft }}>
-              <div className='mb-3 flex items-start justify-between'>
-                <p className='text-sm font-semibold text-[#3A3350]'>{item.label}</p>
+              key={item.label}
+              className='relative overflow-hidden rounded-2xl border border-[#EDE7F6] bg-white p-5 shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
+              <div
+                className='pointer-events-none absolute -bottom-8 -right-6 h-24 w-24 rounded-full opacity-20 blur-2xl'
+                style={{ background: `linear-gradient(135deg, ${item.accent}, ${BRAND_GREEN})` }}
+                aria-hidden
+              />
+              <div className='relative z-10 flex items-start gap-3'>
                 <span
-                  className='flex h-9 w-9 items-center justify-center rounded-full bg-white/80'
-                  style={{ color: item.accent }}>
-                  <item.icon className='h-4 w-4' />
+                  className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl'
+                  style={{ backgroundColor: item.iconBg, color: item.accent }}>
+                  <item.icon className='h-5 w-5' />
                 </span>
-              </div>
-              <p className='mb-2 text-3xl font-bold tabular-nums text-[#1F1535]'>{item.stat.value}</p>
-              <div className='flex items-center gap-1'>
-                {item.stat.trend === 'down' ? (
-                  <ArrowDownRight className='h-4 w-4 text-red-500' />
-                ) : (
-                  <ArrowUpRight className='h-4 w-4' style={{ color: BRAND_GREEN }} />
-                )}
-                <span
-                  className={`text-xs font-semibold ${
-                    item.stat.trend === 'down' ? 'text-red-600' : ''
-                  }`}
-                  style={item.stat.trend === 'down' ? undefined : { color: BRAND_GREEN }}>
-                  {item.stat.change === '0%' || !item.stat.change ? 'No prior data' : item.stat.change}
-                </span>
+                <div className='min-w-0 flex-1'>
+                  <p className='text-sm font-semibold text-[#3A3350]'>{item.label}</p>
+                  <p className='mt-1 text-3xl font-bold tabular-nums text-[#1F1535]'>{item.stat.value}</p>
+                  <div className='mt-2 flex items-center gap-1'>
+                    {item.stat.trend === 'down' ? (
+                      <ArrowDownRight className='h-4 w-4 text-red-500' />
+                    ) : (
+                      <ArrowUpRight className='h-4 w-4' style={{ color: BRAND_GREEN }} />
+                    )}
+                    <span
+                      className={`text-xs font-semibold ${item.stat.trend === 'down' ? 'text-red-600' : ''}`}
+                      style={item.stat.trend === 'down' ? undefined : { color: BRAND_GREEN }}>
+                      {item.stat.change === '0%' || !item.stat.change ? 'No prior data' : item.stat.change}
+                    </span>
+                  </div>
+                </div>
               </div>
             </Card>
           ))}
         </div>
 
-        <div className='grid grid-cols-1 gap-6 lg:grid-cols-2'>
-          {/* Revenue */}
-          <Card className='rounded-[20px] border border-[#EDE7F6] bg-white shadow-sm'>
-            <div className='p-6'>
-              <div className='mb-4 flex items-center justify-between'>
-                <h3 className='text-lg font-bold' style={{ color: BRAND_WEB }}>Sales trend</h3>
-              </div>
-              <div className='mb-4 flex flex-wrap items-center justify-between gap-4'>
-                <div className='flex gap-6'>
+        {/* Charts — Figma: revenue 2/3 + category 1/3 */}
+        <div className='grid grid-cols-1 gap-5 lg:grid-cols-3'>
+          <Card className='rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)] lg:col-span-2'>
+            <div className='p-5 sm:p-6'>
+              <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
+                <h3 className='text-lg font-bold' style={{ color: BRAND_WEB }}>
+                  Revenue &amp; Shipping
+                </h3>
+                <div className='flex flex-wrap items-center gap-4'>
                   <div className='flex items-center gap-2'>
-                    <div className='h-3 w-3 rounded-full bg-emerald-500' />
-                    <span className='text-xs font-medium text-slate-600'>Order value</span>
+                    <span className='h-2.5 w-2.5 rounded-full bg-emerald-500' />
+                    <span className='text-xs font-medium text-slate-600'>Order Value</span>
                   </div>
+                  <div className='flex items-center gap-2'>
+                    <span className='h-2.5 w-2.5 rounded-full bg-amber-400' />
+                    <span className='text-xs font-medium text-slate-600'>Shipping Fee</span>
+                  </div>
+                  <select className='rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 focus:outline-none'>
+                    <option>Monthly</option>
+                  </select>
                 </div>
-                <select className='rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 focus:outline-none'>
-                  <option>Monthly</option>
-                </select>
               </div>
               <ResponsiveContainer width='100%' height={300}>
-                <AreaChart data={data.revenueData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                <ComposedChart data={data.revenueData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id='colorIncome' x1='0' y1='0' x2='0' y2='1'>
-                      <stop offset='5%' stopColor='#10b981' stopOpacity={0.45} />
-                      <stop offset='95%' stopColor='#10b981' stopOpacity={0.05} />
+                      <stop offset='5%' stopColor='#10b981' stopOpacity={0.35} />
+                      <stop offset='95%' stopColor='#10b981' stopOpacity={0.04} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray='3 3' stroke='#f1f5f9' vertical={false} />
@@ -379,168 +438,154 @@ export function DashboardClient() {
                   <Area
                     type='monotone'
                     dataKey='income'
+                    name='Order Value'
                     stroke='#10b981'
                     fillOpacity={1}
                     fill='url(#colorIncome)'
                     strokeWidth={2}
                     dot={false}
                   />
-                </AreaChart>
+                  <Line
+                    type='monotone'
+                    dataKey='expense'
+                    name='Shipping Fee'
+                    stroke='#FBBF24'
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           </Card>
 
-          {/* Category mix */}
-          <Card className='rounded-[20px] border border-[#EDE7F6] bg-white shadow-sm'>
-            <div className='p-6'>
-              <div className='mb-4 flex items-center justify-between'>
-                <h3 className='text-lg font-bold' style={{ color: BRAND_WEB }}>Catalog by Category</h3>
+          <Card className='rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
+            <div className='p-5 sm:p-6'>
+              <div className='mb-2 flex items-center justify-between'>
+                <h3 className='text-lg font-bold' style={{ color: BRAND_WEB }}>
+                  Catalog by Category
+                </h3>
                 <MoreVertical className='h-4 w-4 text-slate-400' />
               </div>
-              <div className='mb-4'>
-                <ResponsiveContainer width='100%' height={240}>
+              <div className='relative'>
+                <ResponsiveContainer width='100%' height={220}>
                   <PieChart>
                     <Pie
-                      data={
-                        data.categoryDistribution.length > 0
-                          ? data.categoryDistribution
-                          : [{ name: 'No data', value: 100, color: '#e2e8f0' }]
-                      }
-                      cx='45%'
+                      data={categoryData}
+                      cx='50%'
                       cy='50%'
-                      innerRadius={55}
-                      outerRadius={90}
+                      innerRadius={58}
+                      outerRadius={88}
                       dataKey='value'
-                      label={({ value }) => `${value}%`}
-                      labelLine={false}>
-                      {(data.categoryDistribution.length > 0
-                        ? data.categoryDistribution
-                        : [{ name: 'No data', value: 100, color: '#e2e8f0' }]
-                      ).map((entry, index) => (
+                      stroke='none'>
+                      {categoryData.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
                   </PieChart>
                 </ResponsiveContainer>
+                <div className='pointer-events-none absolute inset-0 flex items-center justify-center'>
+                  <ShoppingBag className='h-8 w-8 text-[#5C2D91]/70' aria-hidden />
+                </div>
               </div>
-              <div className='grid grid-cols-2 gap-2 text-xs'>
-                {data.categoryDistribution.length > 0 ? (
-                  data.categoryDistribution.slice(0, 4).map((cat, index) => (
-                    <div key={index} className='flex items-center gap-2 rounded-md p-2 hover:bg-slate-50'>
+              {data.categoryDistribution.length > 0 ? (
+                <div className='mt-2 grid grid-cols-1 gap-2 text-xs'>
+                  {data.categoryDistribution.slice(0, 4).map((cat, index) => (
+                    <div key={index} className='flex items-center gap-2 rounded-md px-1 py-1'>
                       <div className='h-2.5 w-2.5 shrink-0 rounded-full' style={{ backgroundColor: cat.color }} />
                       <span className='truncate font-medium text-slate-700'>{cat.name}</span>
                       <span className='ml-auto font-bold text-slate-900'>{cat.value}%</span>
                     </div>
-                  ))
-                ) : (
-                  <div className='col-span-2 py-2 text-center text-xs text-slate-500'>No category data yet</div>
-                )}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <p className='mt-1 text-center text-xs text-slate-500'>No category data yet</p>
+              )}
             </div>
           </Card>
         </div>
 
-        <div className='grid grid-cols-1 gap-6 lg:grid-cols-2'>
-          {/* Store snapshot */}
-          <Card className='border border-slate-100 bg-white shadow-sm'>
-            <div className='p-6'>
-              <div className='mb-4 flex items-center gap-2'>
-                <ShoppingBag className='h-5 w-5' style={{ color: BRAND_WEB }} />
-                <h3 className='text-base font-bold text-slate-900'>Your store snapshot</h3>
-              </div>
-              <div className='grid grid-cols-2 gap-3'>
-                <div className='rounded-xl bg-[#F6F1FC] p-4'>
-                  <p className='text-xs font-medium text-[#6B6480]'>Active products</p>
-                  <p className='mt-2 text-2xl font-bold tabular-nums text-[#1F1535]'>
-                    {data.summary.totalProducts.toLocaleString('en-IN')}
-                  </p>
+        {/* Lower sections + cart decor */}
+        <div className='relative grid grid-cols-1 gap-5 lg:grid-cols-[1fr_auto] lg:items-end'>
+          <div className='grid grid-cols-1 gap-5 lg:grid-cols-2'>
+            <Card className='rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
+              <div className='p-5 sm:p-6'>
+                <div className='mb-4 flex items-center gap-2'>
+                  <ShoppingBag className='h-5 w-5' style={{ color: BRAND_WEB }} />
+                  <h3 className='text-base font-bold text-slate-900'>Your store snapshot</h3>
                 </div>
-                <div className='rounded-xl bg-[#EEF9F2] p-4'>
-                  <p className='text-xs font-medium text-[#48725A]'>Orders in period</p>
-                  <p className='mt-2 text-2xl font-bold tabular-nums text-[#173E28]'>
-                    {data.summary.totalOrders.toLocaleString('en-IN')}
-                  </p>
-                </div>
-                <div className='col-span-2 rounded-xl border border-slate-100 p-4'>
-                  <p className='text-xs font-medium text-slate-500'>Best seller</p>
-                  <div className='mt-2 flex items-center justify-between gap-4'>
-                    <p className='truncate text-sm font-semibold text-slate-900'>
-                      {data.topDeals?.[0]?.name || 'No product sales in this period'}
+                <div className='grid grid-cols-2 gap-3'>
+                  <div className='rounded-xl bg-[#F6F1FC] p-4'>
+                    <p className='text-xs font-medium text-[#6B6480]'>Active products</p>
+                    <p className='mt-2 text-2xl font-bold tabular-nums text-[#1F1535]'>
+                      {data.summary.totalProducts.toLocaleString('en-IN')}
                     </p>
-                    {data.topDeals?.[0]?.sales != null && (
-                      <span className='shrink-0 text-sm font-semibold text-[#401d5d]'>
-                        {data.topDeals[0].sales} sold
-                      </span>
-                    )}
+                  </div>
+                  <div className='rounded-xl bg-[#EEF9F2] p-4'>
+                    <p className='text-xs font-medium text-[#48725A]'>Orders in period</p>
+                    <p className='mt-2 text-2xl font-bold tabular-nums text-[#173E28]'>
+                      {data.summary.totalOrders.toLocaleString('en-IN')}
+                    </p>
                   </div>
                 </div>
+                <div className='mt-4 flex items-center justify-between border-t border-slate-100 pt-4'>
+                  <Button variant='ghost' size='sm' className='text-slate-600' asChild>
+                    <a href='/supplier/products'>Manage products</a>
+                  </Button>
+                  <Button variant='ghost' size='sm' className='text-slate-600' asChild>
+                    <a href='/supplier/orders'>View orders</a>
+                  </Button>
+                </div>
               </div>
-              <div className='mt-4 flex items-center justify-between border-t border-slate-100 pt-4'>
-                <Button variant='ghost' size='sm' className='text-slate-600' asChild>
-                  <a href='/supplier/products'>Manage products</a>
-                </Button>
-                <Button variant='ghost' size='sm' className='text-slate-600' asChild>
-                  <a href='/supplier/orders'>View orders</a>
-                </Button>
-              </div>
-            </div>
-          </Card>
+            </Card>
 
-          {/* Best sellers */}
-          <Card className='border border-slate-100 bg-white shadow-sm'>
-            <div className='p-6'>
-              <div className='mb-4 flex items-center justify-between'>
-                <h3 className='text-base font-bold text-slate-900'>Best selling products</h3>
-                <Button variant='link' className='h-auto p-0 text-sm font-medium text-[#401d5d] hover:text-[#401d5d]/90' asChild>
-                  <a href='/supplier/products'>See catalog →</a>
-                </Button>
-              </div>
-              <div className='space-y-4'>
-                <div className='border-b border-slate-200 pb-3'>
-                  <div className='grid grid-cols-2 gap-4 text-xs font-semibold text-slate-500'>
-                    <span>Product</span>
-                    <span className='text-right'>Avg. price</span>
-                  </div>
+            <Card className='rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
+              <div className='p-5 sm:p-6'>
+                <div className='mb-4 flex items-center justify-between'>
+                  <h3 className='text-base font-bold text-slate-900'>Best selling products</h3>
+                  <Button
+                    variant='link'
+                    className='h-auto p-0 text-sm font-medium text-[#401d5d] hover:text-[#401d5d]/90'
+                    asChild>
+                    <a href='/supplier/products'>See catalog →</a>
+                  </Button>
                 </div>
-                {data.topDeals && data.topDeals.length > 0 ? (
-                  data.topDeals.slice(0, 5).map((item: any, index: number) => (
-                    <div
-                      key={index}
-                      className='grid grid-cols-2 gap-4 rounded-lg py-2 transition hover:bg-slate-50'>
-                      <div className='flex items-center gap-3'>
-                        <span className='text-xl' aria-hidden>
-                          {item.icon || '🛍️'}
-                        </span>
-                        <div>
-                          <p className='text-sm font-medium text-slate-900'>{item.name}</p>
+                <div className='space-y-3'>
+                  {data.topDeals && data.topDeals.length > 0 ? (
+                    data.topDeals.slice(0, 4).map((item: any, index: number) => (
+                      <div key={index} className='flex items-center justify-between gap-3 rounded-lg py-1'>
+                        <div className='min-w-0'>
+                          <p className='truncate text-sm font-medium text-slate-900'>{item.name}</p>
                           <p className='text-xs text-slate-500'>
                             {item.sales != null ? `${item.sales} sold` : item.category}
                           </p>
                         </div>
+                        <p className='shrink-0 text-sm font-semibold text-slate-900'>{item.price}</p>
                       </div>
-                      <div className='flex items-center justify-end'>
-                        <p className='text-sm font-semibold text-slate-900'>{item.price}</p>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className='py-6 text-center text-sm text-slate-500'>No sales data for this period</div>
-                )}
+                    ))
+                  ) : (
+                    <div className='py-6 text-center text-sm text-slate-500'>No sales data for this period</div>
+                  )}
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          </div>
+
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src='/vendor-sell/dash-cart-decor.jpg'
+            alt=''
+            className='mx-auto hidden h-36 w-auto object-contain lg:mx-0 lg:block lg:h-44'
+          />
         </div>
 
-        {/* Recent orders */}
-        <Card className='border border-slate-100 bg-white shadow-sm'>
-          <div className='p-6'>
-            <div className='mb-6 flex items-center justify-between'>
+        <Card className='rounded-2xl border border-[#EDE7F6] bg-white shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
+          <div className='p-5 sm:p-6'>
+            <div className='mb-5 flex items-center justify-between'>
               <h3 className='text-base font-bold text-slate-900'>Recent orders</h3>
               <Button variant='outline' size='sm' asChild>
                 <a href='/supplier/orders'>Open orders</a>
               </Button>
             </div>
-
             <div className='overflow-x-auto'>
               <table className='w-full text-sm'>
                 <thead>
