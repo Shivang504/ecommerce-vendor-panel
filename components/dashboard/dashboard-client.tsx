@@ -294,26 +294,19 @@ export function DashboardClient() {
 
   return (
     <div className='relative min-h-full overflow-hidden pb-12'>
-      <div
-        className='pointer-events-none absolute -left-24 -top-16 h-72 w-72 rounded-full opacity-30 blur-3xl'
-        style={{ backgroundColor: VENDOR_GREEN }}
-        aria-hidden
-      />
-      <div
-        className='pointer-events-none absolute -right-20 top-0 h-80 w-80 rounded-full opacity-25 blur-3xl'
-        style={{ backgroundColor: VENDOR_PURPLE }}
-        aria-hidden
-      />
-      <div
-        className='pointer-events-none absolute bottom-0 left-1/3 h-64 w-96 rounded-full opacity-20 blur-3xl'
-        style={{ backgroundColor: VENDOR_PURPLE }}
+      {/* Section: background wash image */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src='/vendor-sell/dash-bg.jpg'
+        alt=''
+        className='pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-70'
         aria-hidden
       />
 
       <div className='relative mx-auto max-w-[1600px] space-y-6 px-1 sm:px-2'>
-        {/* Welcome header — Figma */}
+        {/* Section: welcome */}
         <div className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
-          <div className='flex min-w-0 flex-1 items-center gap-4'>
+          <div className='flex min-w-0 flex-1 items-center gap-3 sm:gap-5'>
             <div className='min-w-0'>
               <p className='text-xs font-semibold uppercase tracking-[0.14em]' style={{ color: BRAND_WEB }}>
                 Overview
@@ -327,7 +320,7 @@ export function DashboardClient() {
             <img
               src='/vendor-sell/dash-welcome-decor.jpg'
               alt=''
-              className='hidden h-20 w-auto object-contain md:block lg:h-24'
+              className='hidden h-[88px] w-auto shrink-0 object-contain md:block lg:h-[104px]'
             />
           </div>
 
@@ -363,15 +356,17 @@ export function DashboardClient() {
           </div>
         </div>
 
-        {/* KPI cards — white cards, icon left */}
+        {/* Section: KPI cards + wave corner art */}
         <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
           {kpiItems.map(item => (
             <Card
               key={item.label}
               className='relative overflow-hidden rounded-2xl border border-[#EDE7F6] bg-white p-5 shadow-[0_10px_30px_rgba(74,34,117,0.06)]'>
-              <div
-                className='pointer-events-none absolute -bottom-8 -right-6 h-24 w-24 rounded-full opacity-20 blur-2xl'
-                style={{ background: `linear-gradient(135deg, ${item.accent}, ${BRAND_GREEN})` }}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src='/vendor-sell/dash-kpi-wave.jpg'
+                alt=''
+                className='pointer-events-none absolute -bottom-2 -right-2 h-20 w-20 object-contain opacity-55'
                 aria-hidden
               />
               <div className='relative z-10 flex items-start gap-3'>
@@ -570,11 +565,12 @@ export function DashboardClient() {
             </Card>
           </div>
 
+          {/* Section: cart decor */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src='/vendor-sell/dash-cart-decor.jpg'
             alt=''
-            className='mx-auto hidden h-36 w-auto object-contain lg:mx-0 lg:block lg:h-44'
+            className='mx-auto hidden h-40 w-auto object-contain drop-shadow-md lg:mx-0 lg:block lg:h-48'
           />
         </div>
 

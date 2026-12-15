@@ -132,7 +132,7 @@ export function Sidebar() {
     localStorage.setItem('sidebarOpen', String(newState));
   };
 
-  const primaryColor = settings.primaryColor || '#6D28D9';
+  const primaryColor = settings.primaryColor || '#5C2D91';
   const accentColor = settings.accentColor || '#8B5CF6';
 
   const brandBadgeStyle = useMemo(
